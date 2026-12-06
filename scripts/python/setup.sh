@@ -24,7 +24,7 @@ fi
 (
   cd "$HOME" || exit 0
   uv tool install ruff==0.17.6 >&2
-  uv tool install ty==0.0.112 >&2
+  uv tool install ty==0.0.113 >&2
 )
 
 for t in uv ruff ty; do
