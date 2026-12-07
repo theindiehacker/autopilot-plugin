@@ -8,11 +8,11 @@
 
 | 順 | だれが | すること |
 |---|---|---|
-| 1 | 人 | Issue を書く。権限のある人 (triage 以上) が `autopilot:ready` を付ける |
+| 1 | 人 | Issue を書き、大きければ子の Issue に分ける。Sprint の初めに、子の Issue を Sprint に入れて Todo にし、権限のある人 (triage 以上) が `autopilot:ready` を付ける。親の Issue には付けない |
 | 2 | ルーティン | 起動して、Issue のラベルを確かめる (`autopilot:ready` が無いか `needs-human` があれば、何もしない)。ブランチ `autopilot/<番号>-dev` と、`Closes #<番号>` を入れた Draft PR を作る |
 | 3 | ルーティン | 受入条件を Issue にコメントする。条件を確かめるテストを書き、失敗するのを確かめてから実装する |
 | 4 | ルーティン | アプリを起動して受入条件を確かめ、PR の本文に動作確認とエビデンスを書く (これが QA。別の Claude による確かめ直しはしない)。「レビュー可能」にして自動マージを有効にし、PR を購読する |
-| 5 | GitHub Actions | Claude のレビューが動く。CODEOWNERS のパスを変える PR は、GitHub が持ち主にレビューを頼む |
+| 5 | GitHub Actions | Claude のレビューが動く。CODEOWNERS のパスを変える PR は、GitHub が持ち主にレビューを頼む。`issue-status.yml` が、PR に合わせて Issue の Status を書く (Draft は In progress、レビュー可能は In review) |
 | 6 | ルーティン | Request changes・CI の失敗があると、購読の通知でセッションが起きる。`autopilot:fix` の手順で、レビューの判定を待ってから、別のサブエージェントに「本当に直すべきか・このまま進んでいいか」を判断させ、直して push し、返信する。失敗は、原因が PR でなくても、このリポジトリを直せば通るなら直す (lint のルールの変更・新しい脆弱性など)。時間をおけば通るなら (外のサービスの回数の上限など)、すぐに 3 回まで再実行する。どの通知でも、最後に PR がマージに向かっているかを `mergeable_state` で確かめる |
 | 7 | GitHub の標準の仕組み | 必須のチェックと必須のレビューがそろうと、自動マージでマージされる |
 | 8 | リポジトリ | マージの後は、リポジトリのデプロイの仕組みが動く (デプロイがあるリポジトリだけ)。autopilot は、デプロイを動かさず、確かめません |
@@ -56,14 +56,14 @@
 
 ## setup の後にすること
 
-`/autopilot:setup` は、`.github/autopilot.yml`・CODEOWNERS (無ければ、Claude のレビューと CI のワークフローも) を入れた PR を作ります。ラベル 2 つと Project は、PR とは別に、同意の後すぐに作ります。autopilot のためのワークフローは置きません。次は、画面でしかできないので、手順を案内されてユーザーがします。setup は、PR を作るときに、1 つの一覧にして頼みます。
+`/autopilot:setup` は、`.github/autopilot.yml`・CODEOWNERS・Issue Status を合わせる `issue-status.yml` (無ければ、Claude のレビューと CI のワークフローも) を入れた PR を作ります。ラベル 2 つと Project は、PR とは別に、同意の後すぐに作ります。次は、画面でしかできないので、手順を案内されてユーザーがします。setup は、PR を作るときに、1 つの一覧にして頼みます。
 
 | こと | 中身 |
 |---|---|
 | Claude の GitHub App | https://github.com/apps/claude をリポジトリに入れる。Claude のレビューが、PR にレビューを書くために要る。既存の Claude のレビューを使うときも、入っているかを確かめる |
 | シークレット | setup が Claude のレビューのワークフローを置いたときだけ。`CLAUDE_CODE_OAUTH_TOKEN` か `ANTHROPIC_API_KEY` |
 | GitHub の Slack アプリ | Slack で `/github signin` を打つ。GitHub の側に Slack のアプリを入れてリポジトリを選ぶ。通知先のチャンネルで `/github subscribe …` を打つ |
-| Project の Issue の自動の追加 | Project の Workflows の「Auto-add to project」で、リポジトリを選び、条件を `is:issue is:open` にしてオンにする |
+| Project の Issue の自動の追加 | Project の Workflows の「Auto-add to project」で、リポジトリを選び、条件を `is:issue is:open` にしてオンにする。同じ画面で「Sync with issue status」がオンかも見る |
 | Web の環境 | README の「プラグインを入れる」の手順 |
 
 PR がマージされたら、setup が続きを行います。ユーザーが「マージした」と答えるか、PR の状態が `MERGED` になると、setup が `gh` と RemoteTrigger で作ります。ルールセットを先に作ると、この PR も必須のレビューを待つことになります。ルーティンは、デフォルトブランチの `.github/autopilot.yml` を読みます。
@@ -79,18 +79,23 @@ setup は、Issue の状態を見る GitHub の Project `autopilot` を、リポ
 
 | ビュー | 出るもの |
 |---|---|
-| ボード | Issue を Status の列で並べる。カードにラベル (`needs-human` など) が出る |
+| ボード | 今の Sprint の Issue を、Status の列で並べる。カードにラベル (`needs-human` など) が出る |
 | すべて | すべての Issue・PR の表 |
+| スプリント | Sprint ごとの表。Sprint の振り返りに使う |
 
-Status は、GitHub の標準の自動化で動きます。autopilot は Project に書きません。
+Sprint は 1 週間 (水曜始まり) です。人が、Sprint の初めに、子の Issue を Sprint に入れて Todo にし、`autopilot:ready` を付けます。親の Issue (子のある Issue) は Backlog のまま置き、`autopilot:ready` を付けません。
+
+Status は、GitHub の Issue Status と同じ 5 つです。Project の「Sync with issue status」で、Issue Status と Project の Status が同じになります。
 
 | Status | いつ |
 |---|---|
-| Todo | Issue が Project に入った |
-| In Progress | 開発のルーティンが Draft PR (`Closes #<番号>`) を作った |
-| Done | PR がマージされた・Issue が閉じた |
+| Backlog | Issue が Project に入った。親の Issue は、ずっと Backlog |
+| Todo | 人が、子の Issue を Sprint に入れて Todo にした。PR がマージされずに閉じた |
+| In progress | 開発のルーティンが Draft PR (`Closes #<番号>`) を作った。PR が Draft に戻った |
+| In review | PR が「レビュー可能」になった |
+| Done | PR がマージされ、Issue が閉じた |
 
-閉じて 2 週間たった Issue は、自動でアーカイブされます。
+In progress・In review と、PR が閉じたときの Todo は、setup が置く `issue-status.yml` (GitHub Actions) が、PR に合わせて Issue Status に書きます。`GITHUB_TOKEN` だけで動き、シークレットは要りません。開発のルーティンは、Status を書きません。
 
 ## 注意
 

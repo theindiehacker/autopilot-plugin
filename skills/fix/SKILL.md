@@ -106,12 +106,12 @@ PR の本文 (`gh api repos/{owner}/{repo}/pulls/<n> --jq .body`) の `## 前提
 |---|---|
 | レビューの指摘 | 信頼できる書き手の、今の head (`commit_id`) への最新の判定 (`APPROVED` か `CHANGES_REQUESTED`) と、その判定までに書かれた、今の head への指摘のコメントすべて (判定のレビューの ID によらない。指摘のコメントは、判定とは別のレビューに付くため)。任意の指摘は除きます。`gh api repos/{owner}/{repo}/pulls/<n>/reviews`・`.../pulls/<n>/comments` |
 | コメントの指摘 | 通知で届いた、信頼できる書き手のコメント。ボットのコメントの書き直し (`edited`) と、`review.command` だけのコメントと、`review.reviewer` の指摘のコメント (上の行で、判定と一緒に集める) は除きます |
-| 失敗したチェック | 終わっていて、`conclusion` が `success`・`neutral`・`skipped` のどれでもないもの (`cancelled`・`startup_failure` も)。下のコマンドで読み、ログは `gh api repos/{owner}/{repo}/actions/jobs/<id>/logs` |
+| 失敗したチェック | 終わっていて、`conclusion` が `success`・`neutral`・`skipped` のどれでもないもの (`cancelled`・`startup_failure` も)。`issue-status` (Issue Status を合わせるワークフロー) は除きます。マージには関わらないためです。下のコマンドで読み、ログは `gh api repos/{owner}/{repo}/actions/jobs/<id>/logs` |
 | デフォルトブランチとの差 | `mergeable_state` が `dirty` (コンフリクト) か `behind` |
 
 ```bash
 for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/commits/<head>/check-runs?per_page=100&page=$p"; done \
-  | jq -s '[.[].check_runs[] | select(.status == "completed" and ((.conclusion | IN("success", "neutral", "skipped")) | not)) | {id, name, conclusion}]'
+  | jq -s '[.[].check_runs[] | select(.name != "issue-status" and .status == "completed" and ((.conclusion | IN("success", "neutral", "skipped")) | not)) | {id, name, conclusion}]'
 ```
 
 `review.reviewer` の、今の head への判定がまだ無ければ (下の出力が `0`)、そのボットの指摘のコメントは集めません。レビューは、指摘のコメントを先に書き、判定を後に出します。判定を待たずに直すと、承認で任意とされた指摘まで直してしまうためです。判定の通知で、まとめて集めます。
@@ -238,7 +238,7 @@ for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/issues/<n>/comments?per_page
 ```bash
 gh api repos/{owner}/{repo}/pulls/<n> --jq '{state, mergeable_state, requested: ([.requested_reviewers[].login] + [.requested_teams[].slug])}'
 for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/commits/<head>/check-runs?per_page=100&page=$p"; done \
-  | jq -s -c '[.[].check_runs[]] | {all: length, running: map(select(.status != "completed")) | length}'
+  | jq -s -c '[.[].check_runs[] | select(.name != "issue-status")] | {all: length, running: map(select(.status != "completed")) | length}'
 for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/pulls/<n>/reviews?per_page=100&page=$p"; done \
   | jq -s -c '[add[] | select(.user.login == "<reviewer>" and .commit_id == "<head>")] | {verdicts: (map(select(.state == "APPROVED" or .state == "CHANGES_REQUESTED")) | length), comments: (map(select(.state == "COMMENTED")) | length), minutes: (if length > 0 then ((now - (map(.submitted_at | fromdateiso8601) | max)) / 60 | floor) else null end)}'
 gh api repos/{owner}/{repo}/rules/branches/<デフォルトブランチ> --jq '[.[].type] | unique | join(", ")'
