@@ -1,7 +1,7 @@
 # autopilot を入れる
 Issue からマージまでの自動の流れを、リポジトリに入れます。survey.md の結果と interview.md の答えを使います。次の 8 つの手順を、この順に行います。前の形の autopilot が入っているリポジトリでは、最後の「入れ済みのリポジトリを新しい形に移す」に従います。
 
-autopilot のための GitHub Actions のワークフローは置きません。受入条件の確かめ (QA) は、開発のルーティンが「レビュー可能」にする前に行う動作確認 (`skills/qa/self-check.md`) だけです。別の Claude が確かめ直すことはありません。GitHub Actions で動くのは、リポジトリの CI と Claude のレビューだけです。
+autopilot のために置く GitHub Actions のワークフローは、Issue Status を PR に合わせる `issue-status.yml` (手順 3) だけです。受入条件の確かめ (QA) は、開発のルーティンが「レビュー可能」にする前に行う動作確認 (`skills/qa/self-check.md`) だけです。別の Claude が確かめ直すことはありません。GitHub Actions で動くのは、リポジトリの CI・Claude のレビュー・`issue-status.yml` だけです。
 
 ## 1. ラベルと Project を作る
 手順 1 は、PR を作る前に、リモートのリポジトリを変えます (ラベルと Project は、PR をマージしなくても残ります)。SKILL.md の「同意するまでリポジトリは変えない」の例外なので、提案 (interview.md) の一覧に入れ、同意の後に行います。
@@ -19,10 +19,23 @@ Issue の状態を見る GitHub の Project を、リポジトリの持ち主 (o
 
 | ビュー | 出るもの |
 |---|---|
-| ボード | Issue を Status (Todo・In Progress・Done) の列で並べる。カードにラベル (`needs-human` など) が出る |
+| ボード | 今の Sprint の Issue を、Status の列で並べる。カードにラベル (`needs-human` など) が出る |
 | すべて | すべての Issue・PR の表 |
+| スプリント | Sprint ごとの表。Sprint の振り返りに使う |
 
-Status は、GitHub の標準の自動化 (新しい Project で最初から有効) で動きます。Project に入ると Todo、開発のルーティンが Draft PR (`Closes #<番号>`) を作ると In Progress、マージか close で Done になります。閉じて 2 週間たった Issue は、自動でアーカイブされます。開発のルーティンは、Project に何も書きません。
+Sprint は 1 週間 (水曜始まり) です。人が、Sprint の初めに、子の Issue を Sprint に入れて Todo にし、`autopilot:ready` を付けます。親の Issue (子のある Issue) は Backlog のまま置き、`autopilot:ready` を付けません。
+
+Status は、GitHub の Issue Status と同じ 5 つです。Project の「Sync with issue status」で、Issue Status と Project の Status が同じになります。
+
+| Status | いつ |
+|---|---|
+| Backlog | Issue が Project に入った。親の Issue は、ずっと Backlog |
+| Todo | 人が、子の Issue を Sprint に入れて Todo にした。PR がマージされずに閉じた |
+| In progress | 開発のルーティンが Draft PR (`Closes #<番号>`) を作った。PR が Draft に戻った |
+| In review | PR が「レビュー可能」になった |
+| Done | PR がマージされ、Issue が閉じた |
+
+In progress・In review と、PR が閉じたときの Todo は、手順 3 の `issue-status.yml` が、PR に合わせて Issue Status に書きます。開発のルーティンは、Status を書きません。
 
 1. `gh auth status` の `Token scopes` に `project` があるかを確かめます。無ければ、ユーザーに、別のターミナルで `gh auth refresh -h github.com -s project` を打ってもらいます (ブラウザでの確認が要るので、`!` からは動きません)
 2. 持ち主に、もう autopilot の Project があるかを見ます (ほかのリポジトリの setup で作ったもの)
@@ -31,7 +44,15 @@ Status は、GitHub の標準の自動化 (新しい Project で最初から有�
 gh project list --owner <owner> --format json --jq '.projects[] | select(.title == "autopilot") | .number'
 ```
 
-3. 無ければ、テンプレートをコピーします。ビューと Status の自動化は引き継がれます。Issue の自動の追加は引き継がれないので、手順 5 の一覧で頼みます (5-C)
+   あれば、Status に Backlog・In review があり、Sprint の項目があるかを確かめます。
+
+```bash
+gh project field-list <番号> --owner <owner> --format json --jq '[.fields[] | .name, (.options[]?.name)]'
+```
+
+   無ければ、前の形のテンプレートからコピーした Project です。ユーザーに、その Project を消すか名前を変えてもらってから、3 でコピーし直します。前の Project につないでいたほかのリポジトリは、つなぎ直しになることも伝えます
+
+3. 無ければ、テンプレートをコピーします。ビュー・Sprint・Status の自動化・Issue Status との同期は引き継がれます。Issue の自動の追加は引き継がれないので、手順 5 の一覧で頼みます (5-C)
 
 ```bash
 gh project copy 12 --source-owner theindiehacker --target-owner <owner> --title autopilot --format json --jq .number
@@ -177,9 +198,18 @@ jobs:
      - zizmor が、`uses: ./.github/workflows/...` に、重大度の低い `self-repository` を出すことがあります。actionlint は zizmor が勧める `$/` の形を受け付けないので、`./` のままにします
 2. ユーザーが集約のジョブを足さないと答えたら、CI のチェックは必須にしません。このとき、`.github/autopilot.yml` の `required_checks` から `- "{{CI_CHECK}}"` の行を**消し** (空の文字列や、プレースホルダーのまま残さない)、ほかに必須にするチェックが無ければ、`required_checks` ごと消します。手順 7 のルールセットでも、CI のチェックの行を入れません。必須のチェックが 1 つも無ければ、`required_status_checks` のルールごと入れません。CI の失敗は、開発のルーティンが購読で拾います。ただし、必須のチェックが無いと、CI の結果では自動マージが止まらず、レビューの承認だけでマージされます。そのことを PR の本文に書きます
 
-## 3. Claude のレビューと CI
+## 3. Claude のレビュー・CI・Issue Status の同期
 - Claude のレビューが無ければ、[templates/claude-code-review-workflow.yml](templates/claude-code-review-workflow.yml) を `.github/workflows/claude-code-review.yml` に置きます。`review.trigger` が `ready_for_review` ならこのままで、`comment` ならコメントで起動します (合図は `review.command` に合わせる)。`review.reviewer` は、判定を出す bot です (Claude なら `claude[bot]`)。置いたときは、手順 5 の「5-A」で、認証のシークレットを頼みます
 - CI が無ければ、そのリポジトリのテストを動かす CI を作ります (survey.md で見たタスクランナーのコマンドを呼びます)。`pull_request` で、`paths:` を付けずに動かします
+- Issue Status を PR に合わせるワークフローを置きます。先に、このリポジトリで Issue Status が使えるかを確かめます
+
+```bash
+gh api repos/{o}/{r}/planning-statuses --jq '[.[].name]'
+```
+
+  Backlog・Todo・In progress・In review・Done がそろえば、[templates/issue-status.yml](templates/issue-status.yml) を `.github/workflows/issue-status.yml` に置きます。404 か、そろわなければ置かず、Status が PR に合わせて動かないことをユーザーに伝えます
+  - `GITHUB_TOKEN` (ジョブの `issues: write`) だけで動きます。シークレットは要りません
+  - 失敗しても、ジョブは成功で終わり、警告だけを出します (対応のルーティンが、CI の失敗として扱わないため)
 - 書いたワークフローは、`actionlint` で確かめます。リポジトリの CI がワークフローを ghalint・zizmor などで検査していれば、同じ版を手元で動かして通します (版は survey.md で見た CI から取る)
 
 ## 4. CODEOWNERS を書く
@@ -211,7 +241,7 @@ jobs:
 | Claude の GitHub App を入れる | https://github.com/apps/claude を、このリポジトリに入れる。Claude のレビュー (claude[bot]) が、PR にレビューを書くために要る。既存の Claude のレビューのワークフローを使うときも、入っているかを確かめてもらう (リポジトリの設定の「GitHub Apps」) |
 | Claude のレビューの認証 | 手順 3 で Claude のレビューのワークフローを置いたときだけ。下の「5-A」 |
 | GitHub の Slack アプリの購読 | Slack に GitHub のアプリを入れ、通知先のチャンネルで購読する (下の「5-B」) |
-| Project に Issue を自動で入れる | 手順 1 で Project をつないだときだけ。下の「5-C」 |
+| Project に Issue を自動で入れる・Issue Status との同期を確かめる | 手順 1 で Project をつないだときだけ。下の「5-C」 |
 | Web の環境を作る | README の手順。手順 8 のルーティンが使う |
 
 ### 5-A. Claude のレビューの認証
@@ -253,13 +283,14 @@ Slack への通知は、GitHub の Slack アプリの購読で届けます (Webh
 
 コマンドの細かな形は、Slack で `/github help` を見て合わせてもらいます。ラベルで絞る 1 つ目の購読で、止まった知らせと質問のコメントが届くことは、確かめ済みです。送った後に `/github subscribe list features` を打ってもらい、購読が思ったとおりかを確かめます。
 
-### 5-C. Project に Issue を自動で入れる
+### 5-C. Project に Issue を自動で入れる・Issue Status との同期を確かめる
 Issue の自動の追加 (Auto-add to project) は、画面でしか設定できません。テンプレートのコピーでも引き継がれません。手順 1 の Project の URL を開いて、次を頼みます。
 
 1. 右上のメニューから「Workflows」を開く
 2. 「Auto-add to project」を選び、右上の「Edit」を押す。この Project の Auto-add が、もうほかのリポジトリで使われていれば、「Auto-add to project」の横の「…」から「Duplicate workflow」で複製し、複製したほうを「Edit」する
 3. 「Filters」で、このリポジトリを選び、条件を `is:issue is:open` にする
 4. 「Save and turn on workflow」を押す
+5. 同じ Workflows の画面で、「Sync with issue status」がオンかを見る。オフならオンにする (テンプレートではオンで、コピーに引き継がれる。API では読めない)
 
 - Issue が作られたときと、更新されたときに入ります。オンにする前からある Issue は、更新されるまで入りません
 - 1 つの Project で使える Auto-add の数は、プランで決まります (Free 1・Pro と Team 5・Enterprise 20)。上限に達していれば、そのことを伝えます。そのリポジトリの Issue は、手で Project に足すことになります
@@ -284,6 +315,7 @@ PR を作ったら、手順 5 の一覧をユーザーに出し、マージを�
 ## 7. ルールセットを作る (マージの後)
 1. 必須にするチェックが、PR ごとに必ず結果を出すかを確かめます。
    - CI のジョブは、`paths:` で飛ぶものを必須にしません。飛ぶものは、必須にしないか、いつも動くジョブにまとめます (手順 2 の「CI の必須のチェック」)
+   - `issue-status` は、必須にしません。push では動かないので、必須にすると、PR が待ちのままになります
    - 必須にできる CI のジョブが無ければ、必須のチェックは入れません。下の JSON から `required_status_checks` のルールを消します (PR の本文には、手順 2 の「CI の必須のチェック」の 2 で書いてあります)
 2. 今あるルールセットを見ます。リポジトリのものは `gh api repos/{o}/{r}/rulesets`、組織のものは `gh api orgs/{org}/rulesets` (権限が無ければ、`gh api repos/{o}/{r}/rules/branches/<デフォルトブランチ>` が、組織のものを含めた、いま効いているルールを返す) で読みます。デフォルトブランチに効いているルール (必須のレビューの人数・コードオーナーのレビュー・必須のチェック・マージ方法) を一覧にし、すでに満たしているものは、新しいルールセットに書きません (例: 組織が承認 1 人とコードオーナーのレビューを要求していれば、`pull_request` のルールは足さない。足りなければ、足りないものだけを足す)。あれば、新しく作らず、足りないものだけを足す案を見せます。組織のルールセットは変えません
 3. 作ります。チェック名は、survey.md と `.github/autopilot.yml` の `required_checks` の値にします。`integration_id` で、チェックを出す側を固定します。同じ名前のチェックを、ほかのアプリや PR のコードが出しても、数えません。
@@ -361,7 +393,7 @@ RemoteTrigger で、次の 2 つを順に呼びます。
 作れなかったとき (ログインが違う・RemoteTrigger が使えない) だけ、claude.ai/code の画面で作る手順を示して、ユーザーに頼みます。
 
 ## 入れ済みのリポジトリを新しい形に移す
-`.github/workflows/autopilot.yml` か `.github/workflows/autopilot-qa.yml` があれば、前の形の autopilot が入っています (`autopilot.yml` に `automerge`・`label`・`fix`・`ready`・`deploy` の job がある、もっと前の形も含みます)。今の形は、autopilot のワークフローを置きません。次の順に、新しい形に移します。
+`.github/workflows/autopilot.yml` か `.github/workflows/autopilot-qa.yml` があれば、前の形の autopilot が入っています (`autopilot.yml` に `automerge`・`label`・`fix`・`ready`・`deploy` の job がある、もっと前の形も含みます)。今の形は、これらのワークフローを置きません (置くのは、Issue Status を合わせる `issue-status.yml` だけです)。次の順に、新しい形に移します。
 
 1. 開いている autopilot の PR (ブランチが `autopilot/` で始まる) が無いときに行います。あれば、マージか close されるのを待つか、その Issue と PR に `needs-human` を付けて止めます。止めた PR は、移した後に、Issue の `needs-human` を外し、`autopilot:ready` を一度外してから付け直すと、同じ PR で続きから進みます
 2. ルールセットの必須のチェックに `autopilot QA` があれば、先に外します。今の形には、このチェックを報告するワークフローが無いので、残すと、3 の PR も、この後の autopilot の PR も、待ちのままになります。`gh api repos/{o}/{r}/rulesets` で ID を探し、`gh api repos/{o}/{r}/rulesets/<id>` で読みます。`rules` の `required_status_checks` から `autopilot QA` を除き、`name`・`target`・`enforcement`・`conditions`・`rules`・`bypass_actors` を `gh api -X PUT repos/{o}/{r}/rulesets/<id> --input -` で書き戻します。ほかに必須のチェックが無くなれば、`required_status_checks` のルールごと消します。組織のルールセットにあれば、変えずに、ユーザーに伝えます

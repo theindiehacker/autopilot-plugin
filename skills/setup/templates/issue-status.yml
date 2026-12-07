@@ -1,0 +1,81 @@
+# .github/workflows/issue-status.yml
+# PR が閉じる Issue (Closes #<番号>) の Issue Status を、PR に合わせる。Project の Status は、Project の「Sync with issue status」で追従する
+# - レビュー可能な PR が 1 つでもある → In review。Draft だけ → In progress。開いている PR が無い (マージされずに閉じた) → Todo
+# - マージされたときは書かない (Issue が閉じて Done になる)。子のある Issue (親) は書かない (Backlog のまま)
+# - 失敗しても、ジョブは成功で終わる (警告だけ出す)
+name: issue-status
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, converted_to_draft, closed]
+
+permissions: {}
+
+jobs:
+  sync:
+    name: issue-status
+    # フォークからの PR では、トークンが読み取りだけになるので動かさない
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -eEuo pipefail
+          trap 'echo "::warning::Issue Status を合わせられませんでした"; exit 0' ERR
+
+          # イベントではなく、今の PR を読んで決める。イベントの順が前後しても、正しい Status になる
+          # マージされていれば書かない。Issue が閉じた後に書くと、Issue が開き直ることがある
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .merged)" = true ]; then
+            exit 0
+          fi
+
+          # PR が閉じる Issue ごとに、その Issue につながる開いている PR すべてで Status を決める
+          # shellcheck disable=SC2016 # GraphQL と jq の $ は、シェルで展開しない
+          targets=$(gh api graphql \
+            -f owner="${GITHUB_REPOSITORY%/*}" -f name="${GITHUB_REPOSITORY#*/}" -F pr="$PR" \
+            -f query='query($owner: String!, $name: String!, $pr: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  closingIssuesReferences(first: 50) {
+                    nodes {
+                      number
+                      state
+                      repository { nameWithOwner }
+                      status { name }
+                      subIssuesSummary { total }
+                      closedByPullRequestsReferences(first: 50, includeClosedPrs: false) {
+                        nodes { isDraft state repository { nameWithOwner } }
+                      }
+                    }
+                  }
+                }
+              }
+            }' \
+            --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[]
+              | (.repository.nameWithOwner) as $repo
+              | select(.state == "OPEN" and .subIssuesSummary.total == 0)
+              | [.closedByPullRequestsReferences.nodes[] | select(.state == "OPEN" and .repository.nameWithOwner == $repo)] as $prs
+              | (if any($prs[]; .isDraft | not) then "In review" elif ($prs | length) > 0 then "In progress" else "Todo" end) as $want
+              | select($repo == env.GITHUB_REPOSITORY and (.status.name // "") != $want)
+              | "\(.number)\t\($want)"')
+
+          while IFS=$'\t' read -r n want; do
+            [ -n "$n" ] || continue
+            if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f status="$want" --silent; then
+              echo "::warning::#$n の Issue Status を $want にできませんでした"
+              continue
+            fi
+            # 知らない項目は黙って無視されるので、読み直して確かめる
+            got=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n" --jq '.status.name // ""')
+            if [ "$got" = "$want" ]; then
+              echo "#$n: $want"
+            else
+              echo "::warning::#$n の Issue Status が $want になりません (今は ${got:-なし})"
+            fi
+          done <<<"$targets"
