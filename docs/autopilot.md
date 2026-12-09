@@ -8,7 +8,8 @@
 
 | 順 | だれが | すること |
 |---|---|---|
-| 1 | 人 | Issue を書き、大きければ子の Issue に分ける。Sprint の初めに、子の Issue を Sprint に入れて Todo にし、権限のある人 (triage 以上) が `autopilot:ready` を付ける。親の Issue には付けない |
+| 1 | 人 | Issue を書き、大きければ子の Issue に分ける (順番があれば、子の間に blocked by を張る)。Sprint の初めに、子の Issue を Sprint に入れて Todo にし、権限のある人 (triage 以上) が `autopilot:ready` を付ける。子に分けた Issue は親に付ければよく、子に 1 件ずつ付けなくてよい |
+| 1' | ルーティン | 親に付いたときは、開発はせず、待つ Issue の無い子に `autopilot:ready` を配る (下の「親の Issue から子に配る」) |
 | 2 | ルーティン | 起動して、Issue のラベルを確かめる (`autopilot:ready` が無いか `needs-human` があれば、何もしない)。ブランチ `autopilot/<番号>-dev` と、`Closes #<番号>` を入れた Draft PR を作る |
 | 3 | ルーティン | 受入条件を Issue にコメントする。条件を確かめるテストを書き、失敗するのを確かめてから実装する |
 | 4 | ルーティン | アプリを起動して受入条件を確かめ、PR の本文に動作確認とエビデンスを書く (これが QA。別の Claude による確かめ直しはしない)。「レビュー可能」にして自動マージを有効にし、PR を購読する |
@@ -23,8 +24,32 @@
 
 | ラベル | 付く先 | 付ける人 | 意味 |
 |---|---|---|---|
-| `autopilot:ready` | Issue | triage 以上の権限がある人 | 開発を始めてよい。ルーティンが起動する |
+| `autopilot:ready` | Issue | triage 以上の権限がある人 (子の Issue には、ルーティンが配る) | 開発を始めてよい。ルーティンが起動する。親の Issue では、子に配ってよい |
 | `needs-human` | Issue・PR | ルーティン | 止まった。人の判断が要る |
+
+## 親の Issue から子に配る
+
+親の Issue (子の Issue のある Issue) に `autopilot:ready` を付けると、ルーティンが、子のうち始めてよいものに `autopilot:ready` を付けます。付いた子は、今までどおり 1 件ずつ、別のセッションで進みます。
+
+| いつ | だれが |
+|---|---|
+| 親に `autopilot:ready` が付いたとき | 開発のルーティン |
+| Issue が閉じたとき (その Issue の親と、その Issue を待っていた Issue の親を配り直す) | 開発のルーティン |
+| 1 時間ごと (別のリポジトリの Issue が閉じたときなど、イベントの届かないものを拾う) | 見回りのルーティン |
+
+配るのは、次をすべて満たす子だけです。
+
+- 開いていて、`needs-human` も `autopilot:ready` も付いていない。前に `autopilot:ready` が付いたことも無い (人が外した子には、付け直さない)
+- 閉じていない blocked by が無い (別のリポジトリの Issue も数える)
+- 子のリポジトリに autopilot が入っている (`.github/autopilot.yml` がある)。子は、親と別のリポジトリにあってもよい
+- 親にラベルを付けた人と、子の作者が、子のリポジトリで triage 以上
+
+配った結果 (始めた子・待っている子と、何を待っているか・配らなかった子と理由) は、親にコメントします。何も変わらなかった見回りでは、コメントしません。
+
+- 配るのを止める: 親の `autopilot:ready` を外す
+- 止まった子 (`needs-human`) と外された子: 配らない。人が、今までどおり子を再開する
+- Sprint: ルーティンは Sprint を書かない。子は、Sprint によらず、待つ Issue が閉じたら始まる
+- 子に子があれば、その子にも同じように配る (付くと、その子のリポジトリのルーティンが、その子を親にして配る)
 
 ## 止まる条件と、再開のしかた
 
@@ -43,7 +68,7 @@
 
 `needs-human` の付いた Issue・PR では、ルーティンは動きません。再開するには、答えを Issue にコメントし (読まれるのは、権限が triage 以上の人のコメントだけです。`<!-- autopilot:` で始まる、ルーティンが書いたコメントは読みません)、Issue の `needs-human` を外します。続けて、Issue の `autopilot:ready` を一度外してから、付け直します。ルーティンは Issue にラベルが付いたときに起動するので、`needs-human` を外すだけでは起動しません。
 
-起動しなかった Issue と、通知が来ないまま止まった PR は、自動では拾いません。気づいたら、Issue は `autopilot:ready` を一度外してから付け直します。PR は、ルーティンの commit の `Claude-Session:` の行のリンクから、そのセッションに直接書きます。
+起動しなかった Issue と、通知が来ないまま止まった PR は、自動では拾いません (親に `autopilot:ready` が付いた子は、見回りが配ります)。気づいたら、Issue は `autopilot:ready` を一度外してから付け直します。PR は、ルーティンの commit の `Claude-Session:` の行のリンクから、そのセッションに直接書きます。
 
 ## 人がすること
 
@@ -71,7 +96,9 @@ PR がマージされたら、setup が続きを行います。ユーザーが�
 | こと | 中身 |
 |---|---|
 | ルールセット | 必須のチェック (CI のジョブ。必須にできる CI が無ければ無し)・必須のレビュー 1 件・push で古い Approve を取り消す・コードオーナーのレビューを必須にする。自動マージを許可する。ワークフローの既定の権限を読み取りだけにし、Actions が PR を Approve することを禁じる |
-| ルーティン | プロンプトは `/autopilot:develop`、トリガーは `issues.labeled`。ルーティンは、ログインしている claude.ai のアカウントのものになる |
+| ルーティン | 開発: プロンプトは `/autopilot:develop`、トリガーは `issues.labeled`・`issues.closed`。見回り: プロンプトは `/autopilot:dispatch`、スケジュールは 1 時間ごと。ルーティンは、ログインしている claude.ai のアカウントのものになる |
+
+親の Issue から子に配る仕組みより前に入れたリポジトリでは、開発のルーティンに `issues.closed` のトリガーが無く、見回りのルーティンもありません。PC の Claude Code で `/autopilot:setup` を実行し、手順 8 (ルーティン) だけを行うよう頼むと、足りないものを足します。
 
 ## Project
 
@@ -83,7 +110,7 @@ setup は、Issue の状態を見る GitHub の Project `autopilot` を、リポ
 | すべて | すべての Issue・PR の表 |
 | スプリント | Sprint ごとの表。Sprint の振り返りに使う |
 
-Sprint は 1 週間 (水曜始まり) です。人が、Sprint の初めに、子の Issue を Sprint に入れて Todo にし、`autopilot:ready` を付けます。親の Issue (子のある Issue) は Backlog のまま置き、`autopilot:ready` を付けません。
+Sprint は 1 週間 (水曜始まり) です。人が、Sprint の初めに、子の Issue を Sprint に入れて Todo にし、親の Issue (子のある Issue) に `autopilot:ready` を付けます。開発のルーティンが、待つ Issue の無い子から `autopilot:ready` を配ります (子のない Issue には、直接付けます)。親の Issue は Backlog のまま置きます。
 
 Status は、GitHub の Issue Status と同じ 5 つです。Project の「Sync with issue status」で、Issue Status と Project の Status が同じになります。
 

@@ -46,10 +46,14 @@ Issue 1 件を、受入条件・テスト・実装・PR まで進めます。PR 
 
 ### 1. 起動してよいか確かめる
 
-このルーティンは、Issue にどのラベルが付いても起動します (ラベルを外しても起動しません)。
+このルーティンは、Issue にどのラベルが付いても起動します (ラベルを外しても起動しません)。Issue が閉じたときも起動します。どちらで起動したかは、メッセージの `<github-trigger-context>` のイベント名で見分けます。
+
+- `<github-trigger-context>` が無ければ、何もせずにこのターンを終えます。イベントは、次のターンで届くことがあります
+- イベントが `issues.closed` なら、`autopilot:dispatch` のスキルを読み、「Issue が閉じたとき」を行って終わります
+- イベントが `issues.labeled` なら、Issue のラベルと、子の Issue の数を読みます
 
 ```bash
-gh api repos/{owner}/{repo}/issues/<n> --jq '[.labels[].name]'
+gh api repos/{owner}/{repo}/issues/<n> --jq '{labels: [.labels[].name], children: .sub_issues_summary.total}'
 ```
 
 `autopilot:ready` が無いか、`needs-human` があれば、何もせずに終わります。コメントも書きません。
@@ -71,6 +75,8 @@ gh api repos/{owner}/{repo}/collaborators/<user>/permission --jq .role_name
 <!-- autopilot:needs-human -->
 autopilot:ready を付けた <user> に、権限 (triage 以上) がありません。権限のある人が、Issue の needs-human を外してください。続けて、Issue の autopilot:ready を一度外してから、付け直してください。
 ```
+
+権限があり、手順 1 の `children` が 0 でなければ (子の Issue のある親)、開発はしません。`autopilot:dispatch` のスキルを読み、この Issue を親にして「親に配る」を行って終わります。
 
 ### 3. 起動のやり直しでないか確かめる
 
