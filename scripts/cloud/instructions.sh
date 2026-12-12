@@ -14,6 +14,6 @@ MSG
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
 
 cat << 'MSG'
-- 自分の作った PR を claude[bot] のレビューが下書きに戻したときは、指摘を直す (または返信する) push をして CI が通ったら、ユーザーに聞かずに「レビュー可能」に戻してよい (update_pull_request で draft: false)。
+- 自分の作った PR を claude[bot] のレビューが下書きに戻したときは、指摘を直す (または返信する) push をして CI が通ったら、ユーザーに聞かずに「レビュー可能」に戻してよい (gh api -X POST repos/{owner}/{repo}/pulls/<番号>/ccr/ready_for_review)。
 - ほかの人が下書きに戻した PR は戻さない。
 MSG
