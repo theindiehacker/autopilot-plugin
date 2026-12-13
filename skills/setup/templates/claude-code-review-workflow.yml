@@ -28,7 +28,7 @@ jobs:
       pull-requests: write
       issues: write
       id-token: write
-    uses: theindiehacker/github-workflows/.github/workflows/claude-code-review.yml@0ff8b0c0f329c467cfb0f8c52f8b20d36e5228df # v4.0.1
+    uses: theindiehacker/github-workflows/.github/workflows/claude-code-review.yml@d7024a73a870adcc2c50c634e41a4c0c10402690 # v4.3.0
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
