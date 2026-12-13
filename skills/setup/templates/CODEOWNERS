@@ -28,6 +28,11 @@
 /.trivyignore {{OWNER}}
 /.trivyignore.yaml {{OWNER}}
 
+# レビューの前提 (信頼する人・受け入れる危険・必ず直す害)。Claude のレビューと、開発・対応のルーティンが読む。
+# AI の PR が、人の承認なしに、前提を緩めて指摘を断れないようにする。
+# 先頭に / を付けず、サブフォルダの REVIEW.md も含める (レビューは、サブフォルダの REVIEW.md も読む)
+REVIEW.md {{OWNER}}
+
 # 取り消せない変更 (マイグレーション・Terraform)
 {{MIGRATION_PATH}} {{OWNER}}
 {{TERRAFORM_PATH}} {{OWNER}}

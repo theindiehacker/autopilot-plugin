@@ -9,7 +9,7 @@ survey.md の結果をもとに、次の項目を聞きます。調べて分か�
 | Claude のレビュー | 既存のものを使うか。起動のしかた (自動・コメント)。判定を出す bot の名前 | `review` |
 | アプリの起動 | Web の環境で起動できるか。起動のコマンドと URL。アプリが出す MCP サーバー (あれば URL)。GPU・クラウドの認証情報が要るときの動作確認のしかた | `qa.start`・`qa.url`・checks.md の `dev:up` |
 | デプロイ | 方式 (none・on_merge・dispatch)。方式を確かめるだけで、autopilot はデプロイに何もしない | GitHub の Slack アプリの購読の案内 (デプロイのワークフローの失敗。autopilot.md の 5-B) |
-| 人の承認が要るパスと、その持ち主 | CODEOWNERS に書くパスと持ち主 (GitHub のユーザー名か team)。初めの値は、autopilot を動かすファイル (`.github/`・`.claude/`・`.mcp.json`・git の hook の設定)、検査を定めるファイル (`style:check`・`security:check`・`dev:up` を書いたタスクランナーのファイルと、`.gitleaks.toml`・`.gitleaksignore`・`.semgrepignore`・`trivy.yaml`・`.trivyignore`・`.trivyignore.yaml`。リポジトリに無いものも、AI の PR が新しく作って検査を弱めないように、行を残す)、マイグレーション・Terraform。前の 2 つは、AI の PR が、人の承認なしに自分の検査を変えられないようにするため。タスクがルートの `package.json` の `scripts` にあれば、`package.json` も持ち主のパスになる (依存を足す PR にも Approve が要る) と伝える。ほかにあれば足す (課金・メール送信のコードのパスなど) | `.github/CODEOWNERS` |
+| 人の承認が要るパスと、その持ち主 | CODEOWNERS に書くパスと持ち主 (GitHub のユーザー名か team)。初めの値は、autopilot を動かすファイル (`.github/`・`.claude/`・`.mcp.json`・git の hook の設定)、検査を定めるファイル (`style:check`・`security:check`・`dev:up` を書いたタスクランナーのファイルと、`.gitleaks.toml`・`.gitleaksignore`・`.semgrepignore`・`trivy.yaml`・`.trivyignore`・`.trivyignore.yaml`。リポジトリに無いものも、AI の PR が新しく作って検査を弱めないように、行を残す)、レビューの前提 (`REVIEW.md`)、マイグレーション・Terraform。前の 3 つは、AI の PR が、人の承認なしに自分の検査と前提を変えられないようにするため。タスクがルートの `package.json` の `scripts` にあれば、`package.json` も持ち主のパスになる (依存を足す PR にも Approve が要る) と伝える。ほかにあれば足す (課金・メール送信のコードのパスなど) | `.github/CODEOWNERS` |
 | Terraform の apply の方針 | apply がマージで動くか (survey の IaC)。動くなら、手動のワークフローか別のリポジトリにする案を勧める (autopilot は作らない。デプロイの仕組みを新しく作らないため) | 提案 |
 | Slack の通知先 | `needs-human` (人が要る知らせ) のチャンネルと、デプロイがあればデプロイの知らせのチャンネル (別にする。デプロイの知らせは成功も届くため) | GitHub の Slack アプリの購読 (autopilot.md の 5-B) |
 | Claude のレビューの認証 | setup が Claude のレビューのワークフローを置くときだけ。`CLAUDE_CODE_OAUTH_TOKEN` か `ANTHROPIC_API_KEY` | シークレット (autopilot.md の 5-A) |
@@ -39,5 +39,6 @@ claude.ai と GitHub のそれぞれで、自動化専用のアカウントか�
 |---|---|
 | 技術スタック | 移行する・しない |
 | Docker・検査・シークレットと脆弱性 | 直す内容 |
-| autopilot | ラベル 2 つ・Project (持ち主ごとに 1 つ。もうあれば、このリポジトリをつなぐだけ)・`.github/autopilot.yml`・`.github/CODEOWNERS`・Issue Status を PR に合わせる `issue-status.yml`・(無ければ) Claude のレビューと CI・ルールセット・ルーティン |
+| autopilot | ラベル 2 つ・Project (持ち主ごとに 1 つ。もうあれば、このリポジトリをつなぐだけ)・`.github/autopilot.yml`・`.github/CODEOWNERS`・`REVIEW.md`・Issue Status を PR に合わせる `issue-status.yml`・(無ければ) Claude のレビューと CI・ルールセット・ルーティン |
+| レビューの前提 (`REVIEW.md`) | 信頼する人・信頼しない入力を、survey の「レビューの前提」で調べた事実から書いた既定の値と、その根拠。聞き取りの質問にはせず、ここで違っていれば直してもらう |
 | ユーザーがすること | Claude の GitHub App・(Claude のレビューのワークフローを置くとき) シークレット・GitHub の Slack アプリの購読・Project の Issue の自動の追加と Issue Status との同期の確認・Web の環境 |

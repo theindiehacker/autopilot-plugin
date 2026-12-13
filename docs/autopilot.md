@@ -57,8 +57,8 @@
 
 - Request changes に 3 回応えた後に、また Request changes になった (回数は `.github/autopilot.yml` の `limits.max_fix_rounds`。CI の失敗・コンフリクトの対応は数えない)
 - 同じ失敗が 2 回続いた
-- 直すたびに、同じ仕組みに Request changes が出る (仕様か設計を単純にする案を書く)
-- Request changes の指摘を残すと、セキュリティの穴が残る。または、指摘を直すには前提を変える必要がある (案を書く)
+- 直すたびに、同じ仕組みに Request changes が出て、単純な形に戻すことも、受け入れることもできない (仕様か設計を単純にする案を書く)
+- Request changes の指摘を残すと、必ず直す害 (信頼しない入力から他人のデータ・権限・秘密に届く・データが消える・ふつうの使い方や手順どおりで壊れる) が残る。または、指摘を直すには人が決めたこと (Issue・`REVIEW.md`) を変える必要がある (案を書く)
 - 時間をおけば通るはずの失敗が、3 回再実行しても通らない
 - ルーティンには直せない失敗がある (別のリポジトリの不具合・シークレットや権限が無いなど)
 - レビューを頼み直してから 60 分を過ぎても、レビューが付かない
@@ -76,12 +76,13 @@
 |---|---|
 | CODEOWNERS のパスを変える PR の Approve | `/autopilot:setup` が CODEOWNERS を入れたリポジトリだけ。GitHub のレビューの依頼で届く |
 | `needs-human` への答え | 止まったとき。Issue にコメントして、再開する |
+| `REVIEW.md` の前提を直す | 信頼する人・信頼しない入力・受け入れる危険が、実際と違うとき。setup が調べた事実から書いた既定の値なので、違えば PR で直す (CODEOWNERS の Approve が要る)。Claude のレビューと、開発・対応のルーティンが、デフォルトブランチの版を読む |
 | Slack の通知を見る | GitHub の Slack アプリを購読したチャンネルに届く。例: `/github subscribe <owner>/<repo> issues pulls comments +label:"needs-human"` |
 | 起動しなかった Issue・止まった PR に気づく | 自動では拾わない。上の「止まる条件と、再開のしかた」のとおり、付け直すか、セッションに直接書く |
 
 ## setup の後にすること
 
-`/autopilot:setup` は、`.github/autopilot.yml`・CODEOWNERS・Issue Status を合わせる `issue-status.yml` (無ければ、Claude のレビューと CI のワークフローも) を入れた PR を作ります。ラベル 2 つと Project は、PR とは別に、同意の後すぐに作ります。次は、画面でしかできないので、手順を案内されてユーザーがします。setup は、PR を作るときに、1 つの一覧にして頼みます。
+`/autopilot:setup` は、`.github/autopilot.yml`・`REVIEW.md`・CODEOWNERS・Issue Status を合わせる `issue-status.yml` (無ければ、Claude のレビューと CI のワークフローも) を入れた PR を作ります。ラベル 2 つと Project は、PR とは別に、同意の後すぐに作ります。次は、画面でしかできないので、手順を案内されてユーザーがします。setup は、PR を作るときに、1 つの一覧にして頼みます。
 
 | こと | 中身 |
 |---|---|
