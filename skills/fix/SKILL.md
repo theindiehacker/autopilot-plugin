@@ -156,7 +156,12 @@ for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/pulls/<n>/reviews?per_page=1
 
 2. **同じ失敗**: 今回の失敗が、`## 対応の記録` の前回の失敗と同じなら止まります。
 
-3. **直すべきか、このまま進んでいいか**: Request changes の指摘があるときに行います。直す前に、新しいサブエージェント (Agent のツール) に判断させます。このセッションは実装の経緯を持っていて、「直す」に寄るためです。サブエージェントには、superpowers:receiving-code-review が使えれば、それを使わせます。Agent のツールが使えなければ、このセッションが、同じ材料で同じ 2 つを考えます
+3. **直すべきか、このまま進んでいいか**: Request changes の指摘があるときに行います。直す前に、新しいサブエージェント (Agent のツール) に判断させます。このセッションは実装の経緯を持っていて、「直す」に寄るためです。サブエージェントは、[開発の手順 6](../develop/SKILL.md) の「サブエージェント」のとおり、`pstack:poteto-agent` で呼びます (`model` と `effort` を必ず渡す。頼む文の決まった行も同じ)。`<pstack>` は、開発の手順 6 の「pstack を読む」のとおりに探し、見つからなければ、そこのコメントで止まります。頼む文には、さらに次の 2 行を足します。Agent のツールか `pstack:poteto-agent` が使えなければ、このセッションが、poteto-mode の SKILL.md を読んでから、同じ材料で同じ 2 つを考えます
+
+   ```
+   Judge each review finding on its merits against the code, as poteto-mode says for bot review comments. Do not ask anyone; classify each finding with the categories below.
+   Read <pstack>skills/principle-fix-root-causes/SKILL.md and <pstack>skills/principle-laziness-protocol/SKILL.md before you judge the design question.
+   ```
 
    渡すもの: Issue の本文、PR の本文の `## 前提`・`## 受入条件`・`## レビューで決めたこと`・`## 対応の記録`、デフォルトブランチの `REVIEW.md` (あれば)、決まりの「必ず直す害」、今回の指摘 (コメントの ID・ファイルと行・本文)、PR の差分 (`git diff origin/<デフォルトブランチ>...HEAD`)
 
@@ -189,6 +194,8 @@ for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/pulls/<n>/reviews?per_page=1
    ```
 
    デフォルトブランチとの差と、PR の差分によらない失敗は、先にデフォルトブランチを取り込みます (`git fetch origin && git merge origin/<デフォルトブランチ>`)。ほかの PR がもう直していれば、取り込むだけで通ります
+
+   直すときは、`<pstack>skills/principle-fix-root-causes/SKILL.md` と `<pstack>skills/principle-laziness-protocol/SKILL.md` を読み、根本の原因を、いちばん小さな変更で直します。安く書けるときは、直す前に失敗するテストを書きます。同じ前提に立った直しが 2 回だめだったら、`<pstack>skills/principle-attack-the-premise/SKILL.md` を読み、前提を確かめてから直します
 5. **push と動作確認**: テストをすべて通し (コマンドは `CLAUDE.md`・`README`・`Taskfile.yml` から探す)、変えたファイルだけを `git add <ファイル>` して commit します。push の直前に、PR がまだ開いているかを確かめます (`gh api repos/{owner}/{repo}/pulls/<n> --jq .state`)。直している間に、自動マージでマージされていることがあるためです。`closed` なら、push せずに、`unsubscribe_pr_activity` で購読をやめて終わります (PR には何も書きません)。開いていれば push します (変更が無ければ push せず、今の head で確かめます)。新しい head で、PR の本文の `## 受入条件` を確かめ直し、エビデンスを置いて `## 動作確認 (<sha7>)` を書きます ([../qa/self-check.md](../qa/self-check.md))。前の commit のエビデンスは消しません。確かめられない条件があれば止まります
 6. **記録**: PR の本文の `## 動作確認` を 5 で書いたものに置き換え、`## 対応の記録` に、この回の失敗と直したことと、直す前と直した後の head の SHA を足します (前回までは消しません。2 で使います)。直さなかった指摘 (誤り・前提で許している・受け入れる・範囲の外) は、返信だけの回でも、`## レビューで決めたこと` に 1 行ずつ足します (`- <仕組み>: <分け方>。<根拠>。指摘 <コメントの ID>`。前回までは消しません)。ルーティンが決めたことなので、前提で許しているの根拠にはしません。次の回に、同じ指摘へ同じ返信をするために読みます。PR の差分によらない失敗を直したときは、Issue の外の直しであることと理由を `## 判断の記録` にも足します。本文は `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<ファイル>` で渡します
 7. **知らせる**: push したとき、または PR が Draft のとき (返信だけでも) は、次を行って終わります。どちらでもなければ (Draft でない PR で、返信だけをした)、手順 9 へ進みます。返信を読んで、レビューを見直してもらうためです
