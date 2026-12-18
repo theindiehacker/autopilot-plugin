@@ -32,14 +32,14 @@
 1. `<pstack>skills/swarm/SKILL.md` を読みます。この手順は、その Frame・Fan out・Aggregate を autopilot に合わせたものです。食い違う所は、この手順に従います
 2. このセッションが起動したアプリやテストの DB が残っていれば、止めます (リポジトリのタスクランナーの `dev:down` など)。確かめ役が、古いコードのアプリを確かめないためです
 3. デフォルトブランチの `<verify>` を読み (`git show origin/<デフォルトブランチ>:.claude/skills/verify-<アプリ>/SKILL.md`)、2 つのアプリを同時に動かせるか (ポート・データの置き場所・compose のプロジェクト名) を確かめます。書いていなければ、動かせないものとします
-4. 確かめ役ごとに、リポジトリの外に worktree を作ります。名前を `<役の名前>-head` のように役ごとに変えます。compose のプロジェクト名はフォルダの名前から決まり、同じ名前だと、コンテナとデータがぶつかるためです。動かす役には、変更の前と比べるために、デフォルトブランチの worktree (`<役の名前>-base`) も作ります
+4. 確かめ役ごとに、リポジトリの外に worktree を作ります。名前は、検査の役が `check-head`、動かす役が `run-head` と `run-base` (変更の前と比べるための、デフォルトブランチの worktree)、突き合わせる役が `review-head` です。compose のプロジェクト名はフォルダの名前から決まり、同じ名前だとコンテナとデータがぶつかるうえ、英小文字・数字・`-`・`_` のほかは使えないためです
 
    ```bash
-   w=$(mktemp -d)/<役の名前>-head && git worktree add --detach "$w" <head> && echo "$w"
-   w=$(mktemp -d)/<役の名前>-base && git worktree add --detach "$w" origin/<デフォルトブランチ> && echo "$w"
+   w=$(mktemp -d)/<名前> && git worktree add --detach "$w" <head> && echo "$w"
+   w=$(mktemp -d)/run-base && git worktree add --detach "$w" origin/<デフォルトブランチ> && echo "$w"
    ```
 
-   worktree には、リポジトリの依存 (`node_modules`・`.venv` など) がありません。確かめ役は、`<verify>` の起動の手順と `CLAUDE.md`・`README` のとおりに、まず依存を入れます (例: `bun install`・`uv sync`)。compose を使うときは、`COMPOSE_PROJECT_NAME` に worktree のフォルダの名前を入れて動かします
+   worktree には、リポジトリの依存 (`node_modules`・`.venv` など) がありません。確かめ役は、`<verify>` の起動の手順と `CLAUDE.md`・`README` のとおりに、まず依存を、lock ファイルを変えない形で入れます (例: `bun install --frozen-lockfile`・`uv sync --frozen`)。compose を使うときは、`COMPOSE_PROJECT_NAME` に worktree のフォルダの名前を入れて動かします
 
 5. エビデンスの置き場所を、[evidence.md](evidence.md) の手順 1 で作ります。動かす役は、`$EV/pr-<n>/<sha7>/` に証拠を書きます
 6. 突き合わせる役に渡す PR の本文を用意します。開発では、開発の手順 9 で書く本文の下書き (`## 動作確認` の無いもの) を、一時フォルダに書きます。対応では、今の PR の本文です
@@ -48,7 +48,7 @@
 
 確かめ役は、Agent のツールで、`subagent_type: "general-purpose"`・`model: "opus"`・`effort: "high"` で呼びます (pstack の swarm の既定の役)。使えないものの外し方は、開発の手順 6 の「サブエージェント」のとおりです。Agent のツールが無ければ、このセッションが役を順に行い、手順 5 の 1 行目を `確かめ役: Agent のツールが無く、このセッション (コードを書いた側) が確かめました` にします。
 
-頼む文は、1 行目を `Read <pstack>skills/poteto-mode/worker.md before anything else.` にします。続けて、役の仕事、`<head>` の SHA、作業する worktree の絶対パス、受入条件、デフォルトブランチの `<verify>` のパス (`<役の名前>-base` の worktree の中。base の worktree が無い役には、`git show` で読むよう書く)、書いてよいフォルダ、次の 5 行を書きます。
+頼む文は、1 行目を `Read <pstack>skills/poteto-mode/worker.md before anything else.` にします。続けて、役の仕事、`<head>` の SHA、作業する worktree の絶対パス、受入条件、デフォルトブランチの `<verify>` のパス (`run-base` の worktree の中。base の worktree が無い役には、`git show origin/<デフォルトブランチ>:<パス>` で読むよう書く)、書いてよいフォルダ、次の 5 行を書きます。
 
 ```
 This kickoff overrides worker.md: you verify only. Do not edit tracked files, commit, push, or touch any pull request or issue. Write only inside the folders you are given and temporary folders under /tmp (installing dependencies inside your worktree is fine).
@@ -77,14 +77,14 @@ swarm の Aggregate のとおり、結果を読みます。
 - 書いてある SHA が `<head>` と違うか、動かしたコマンドを書いていない結果は捨て、その役を 1 回だけ動かし直します
 - BLOCKED か、INCONCLUSIVE の条件がある役は、理由 (起動できない・外のサービスの不調など) を見て、直せるものを直してから (このセッションのアプリを止める・Docker を起動するなど)、1 回だけ動かし直します
 - 2 回目もそろわなければ、その役は「確かめられなかった」にします。確かめられなかったものは、通ったに数えません
-- 確かめ役の worktree に、commit が増えていないか (`git -C <worktree> rev-parse HEAD` が `<head>` のまま) と、変えられたファイルが無いか (`git -C <worktree> status --porcelain` に、依存のフォルダの外の変更が無い) を確かめます。あれば、その役の結果は捨てて「確かめられなかった」にします
+- 確かめ役の worktree に、commit が増えていないか (`git -C <worktree> rev-parse HEAD` が、head の worktree では `<head>`、`run-base` では `git rev-parse origin/<デフォルトブランチ>` のまま) と、追跡しているファイルが変えられていないか (`git -C <worktree> status --porcelain --untracked-files=no` が空) を確かめます。あれば、その役の結果は捨てて「確かめられなかった」にします
 
 ISSUES の指摘は、このセッションが確かめます。コマンドのあるものは動かし直し (デフォルトブランチでも失敗するかは、リポジトリの外に作ったデフォルトブランチの worktree で同じコマンドを動かして見ます)、引用のあるものは差分と文書でその行を見ます。次のどれかに当たるものだけを残します (worker.md の「止めてよいのは、この head で失敗する実行か、使う人が当たる不具合だけ」と同じ考え方です)。
 
 - この head で失敗し、デフォルトブランチでは失敗しない (この変更が壊した)
 - 受入条件か前提に反する
 - Issue の範囲の外の変更 (この PR から外します)
-- この変更が古くした文書の行
+- この変更が古くした文書の行 (`.claude/skills/verify-*` の下を除く。この PR では変えないので、`## 判断の記録` に `確かめ方の skill:` で始めて書きます)
 
 ほかの指摘 (デフォルトブランチでも同じく失敗する・動かし直すと出ない) は残さず、`## 判断の記録` に 1 行ずつ書きます。
 

@@ -98,16 +98,17 @@ autopilot:ready を付けた <user> に、権限 (triage 以上) がありませ
 autopilot:ready を付けた <user> の権限を、読めませんでした (プロキシに断られました)。権限 (triage 以上) のある人が、Issue の needs-human を外してください。続けて、このルーティンの持ち主のアカウントで、Issue の autopilot:ready を一度外してから、付け直してください。
 ```
 
-権限があり、手順 1 の `children` が 0 でなければ (子の Issue のある親)、開発はしません。ただし、分けている途中で止まったものは、先に分け終えます。
+権限があれば、子の Issue に分けている途中で止まったものかを確かめます。このセッションのアカウントが書いた、分け方のコメント (`<!-- autopilot:split-plan -->`) と分け終わりのコメント (`<!-- autopilot:split -->`) のうち、最後のものを読みます。
 
 ```bash
 me=$(gh api user --jq .login)
 for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/issues/<n>/comments?per_page=100&page=$p"; done \
-  | jq -s -c --arg me "$me" '[add[] | select(.user.login == $me and .created_at > "<時刻>") | (.body // "") | if startswith("<!-- autopilot:split-plan -->") then "plan" elif startswith("<!-- autopilot:split -->") then "done" else empty end] | unique'
+  | jq -s -r --arg me "$me" '[add[] | select(.user.login == $me) | (.body // "") | if startswith("<!-- autopilot:split-plan -->") then "plan" elif startswith("<!-- autopilot:split -->") then "done" else empty end] | last // "none"'
 ```
 
-- `["plan"]` (分け方のコメントがあり、分け終わりのコメントが無い) なら、分けている途中です。手順 5 の「始める前に確かめる」で pstack を探してから、手順 5 の「子の Issue に分けるとき」を 2 (書かずに、その分け方を使う) から行って終わります。7 の PR は、手順 3 のコマンドで探した、開いている PR です (無ければ 7 を飛ばします)
-- それ以外なら、`autopilot:dispatch` のスキルを読み、この Issue を親にして「親に配る」を行って終わります
+- `plan` なら、分けている途中です (子の数によりません)。このイベントで付いたラベルが `autopilot:ready` のときだけ、手順 5 の「始める前に確かめる」で pstack を探してから、手順 5 の「子の Issue に分けるとき」を 2 (書かずに、最後の分け方を使う) から行って終わります。7 の PR は、手順 3 のコマンドで探した、開いている PR です (無ければ 7 を飛ばします)。ほかのラベルで起動したときは、何もせずに終わります (同時に 2 つのラベルが付いて、2 つのセッションが分け直さないため)
+- `plan` でなく、手順 1 の `children` が 0 でなければ (子の Issue のある親)、開発はしません。`autopilot:dispatch` のスキルを読み、この Issue を親にして「親に配る」を行って終わります
+- どちらでもなければ、手順 3 へ進みます
 
 ### 3. 起動のやり直しでないか確かめる
 
@@ -257,12 +258,12 @@ for p in 1 2 3 4 5; do gh api "repos/{owner}/{repo}/issues/<n>/comments?per_page
 分けずに、手順 5 の「止まって聞くとき」のコメントの形で、分け方の案を書いて止まるのは、次のときです。
 
 - この Issue が、決まりの「分けた子」(ルーティンが分けた子) である。分けた子は、もう一度は分けません (分け続けないため)
-- この PR に、このセッションの外の commit (前の試み・人の push) があり、差分が空でない (`git diff --stat origin/<デフォルトブランチ>...HEAD` が何か出す)。閉じると、その仕事が捨てられるため
+- この PR のブランチに、前の試みか人が push した変更がある (`git fetch origin autopilot/<n>-dev && git diff --stat origin/<デフォルトブランチ>...origin/autopilot/<n>-dev` が何か出す)。閉じると、その仕事が捨てられるため。このセッションの変更は、手順 8 まで push しないので、ここには数えません
 
-分けるときは、次の順に行います。分け方のコメント (2) を最初に書き、分け終わりのコメント (8) を最後に書くので、途中で止まっても、付け直したときに同じ分け方で続きから行えます (手順 2 の「分けている途中」)。
+分けるときは、次の順に行います。分け方のコメント (2) を最初に書き、分け終わりのコメント (8) を最後に書くので、途中で止まっても、`autopilot:ready` を付け直したときに、手順 2 が同じ分け方で続きから行います。
 
 1. `<pstack>skills/poteto-mode/playbooks/multi-phase-plan.md` と `<pstack>skills/principle-sequence-verifiable-units/SKILL.md` を読み、分け方を決めます。1 つの子は、1 つの変更と、その証拠です。子ごとに、タイトル・目的・受入条件・触ってよいファイル (目安)・確かめ方を決め、どの子がどの子を待つか (待つ順) を決めます。迷いは、上の「試作して決めるとき」のとおり試して決めます。multi-phase-plan の「計画を渡して止まる」は行いません
-2. 親 (この Issue) に、分け方をコメントします。1 行目は `<!-- autopilot:split-plan -->` にします。子ごとの本文 (下の 4 の形) も、このコメントに入れます。手順 2 の時刻 (最新の `autopilot:ready`) より後に、このセッションのアカウントが書いた `<!-- autopilot:split-plan -->` のコメントがもうあれば、書かずに、その分け方を使います (新しく決め直しません)
+2. 親 (この Issue) に、分け方をコメントします。1 行目は `<!-- autopilot:split-plan -->` にします。子ごとの本文 (下の 4 の形) も、このコメントに入れます。手順 2 の確かめが `plan` だったとき (分けている途中) は、書かずに、このセッションのアカウントが書いた最後の `<!-- autopilot:split-plan -->` の分け方を使います (新しく決め直しません)
 
    ```
    <!-- autopilot:split-plan -->
@@ -439,7 +440,7 @@ git push
 gh api repos/{owner}/{repo}/pulls/<PR の番号> --jq .head.sha
 ```
 
-出力が確かめた commit と違えば (ほかの人が push した)、手順 12 のコメントで止まります。
+出力が確かめた commit と違えば、PR の head はすぐには変わらないことがあるので、`git ls-remote origin refs/heads/autopilot/<n>-dev` で、リモートのブランチが確かめた commit かを見ます。そうでなければ、10 秒おいて 3 回まで読み直します。それでも違えば、手順 12 のコメントで止まります。
 
 直せない条件があれば、次のコメントで止まります。
 
