@@ -59,6 +59,8 @@ PC の Claude Code では、「Web のみ」「Web で」の処理は動きま�
 
 **PC でも Web でも**
 
+- pstack の場所 (`pstack の場所: <パス>`)。pstack の skill は Skill のツールで呼べないので、開発と対応は、ここから SKILL.md を読む
+
 - 作業の途中の進み具合は、メッセージに書かない。書くのは、ユーザーに聞くことがあるときと、作業を終えたときだけにする
 - ユーザーは、任せている間は画面を見ていない。途中のメッセージは読まれず、文脈を使うだけになる
 - 聞くときは、前のやり取りを読まなくても分かるように、前提・選べる案・おすすめを書く
@@ -75,7 +77,7 @@ Claude は、自分以外が下書きに戻した PR を、ユーザーに頼ま
 
 | プラグイン | 内容 |
 |---|---|
-| superpowers | 設計・実装計画・TDD・サブエージェント開発 |
+| pstack | 開発の進め方 (poteto-mode)・原則・敵対的なレビュー (interrogate)・確かめ方の skill の作り方 (create-verification-skill)。autopilot の開発と対応と setup が使う。pstack が前提とする cursor-team-kit の 4 つの skill (deslop・control-ui・control-cli・verify-this) は、autopilot の `vendor/cursor-team-kit/` に写してある |
 | frontend-design | UI の見た目とタイポグラフィの方針 |
 | playwright | ブラウザ操作と E2E テストの MCP サーバー |
 | shadcn | shadcn/ui コンポーネントの追加・検索・修正 |

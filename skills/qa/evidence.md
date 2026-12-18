@@ -1,6 +1,6 @@
 # エビデンスを autopilot-evidence ブランチに置く手順
 
-動作確認の手順 (開発と対応、[self-check.md](self-check.md)) が使います。ファイルは置き場所 `$EV` の `pr-<PR 番号>/<sha7>/` に置いて、ブランチ `autopilot-evidence` に push します。`<PR 番号>` と `<sha7>` (コミットの先頭 7 文字) は、値に置き換えてください。
+確かめ役の手順 (開発と対応、[verify.md](verify.md)) が使います。動かす役が置き場所に証拠を書き、呼び出したセッションが push します。ファイルは置き場所 `$EV` の `pr-<PR 番号>/<sha7>/` に置いて、ブランチ `autopilot-evidence` に push します。`<PR 番号>` と `<sha7>` (コミットの先頭 7 文字) は、値に置き換えてください。
 
 ## 1. 置き場所を用意する
 

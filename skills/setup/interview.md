@@ -7,7 +7,7 @@ survey.md の結果をもとに、次の項目を聞きます。調べて分か�
 | タスクランナー・git hook | Taskfile・Makefile・mise、lefthook・pre-commit。4 つのタスク (`style:check`・`style:fix`・`security:check`・`dev:up`) を、人 (lefthook)・CI・Claude の hook・動作確認の基準にすること。無いタスクは足す | checks.md |
 | 必須にするチェック | lint・ユニットテスト・E2E のジョブ名。CI で動いていないテストがあれば、動かすか | `required_checks` |
 | Claude のレビュー | 既存のものを使うか。起動のしかた (自動・コメント)。判定を出す bot の名前 | `review` |
-| アプリの起動 | Web の環境で起動できるか。起動のコマンドと URL。アプリが出す MCP サーバー (あれば URL)。GPU・クラウドの認証情報が要るときの動作確認のしかた | `qa.start`・`qa.url`・checks.md の `dev:up` |
+| アプリの起動 | Web の環境で起動できるか。起動のコマンドと URL。アプリが出す MCP サーバー (あれば URL)。GPU・クラウドの認証情報が要るときの動作確認のしかた | 確かめ方の skill (autopilot.md の手順 2)・checks.md の `dev:up` |
 | デプロイ | 方式 (none・on_merge・dispatch)。方式を確かめるだけで、autopilot はデプロイに何もしない | GitHub の Slack アプリの購読の案内 (デプロイのワークフローの失敗。autopilot.md の 5-B) |
 | 人の承認が要るパスと、その持ち主 | CODEOWNERS に書くパスと持ち主 (GitHub のユーザー名か team)。初めの値は、autopilot を動かすファイル (`.github/`・`.claude/`・`.mcp.json`・git の hook の設定)、検査を定めるファイル (`style:check`・`security:check`・`dev:up` を書いたタスクランナーのファイルと、`.gitleaks.toml`・`.gitleaksignore`・`.semgrepignore`・`trivy.yaml`・`.trivyignore`・`.trivyignore.yaml`。リポジトリに無いものも、AI の PR が新しく作って検査を弱めないように、行を残す)、レビューの前提 (`REVIEW.md`)、マイグレーション・Terraform。前の 3 つは、AI の PR が、人の承認なしに自分の検査と前提を変えられないようにするため。タスクがルートの `package.json` の `scripts` にあれば、`package.json` も持ち主のパスになる (依存を足す PR にも Approve が要る) と伝える。ほかにあれば足す (課金・メール送信のコードのパスなど) | `.github/CODEOWNERS` |
 | Terraform の apply の方針 | apply がマージで動くか (survey の IaC)。動くなら、手動のワークフローか別のリポジトリにする案を勧める (autopilot は作らない。デプロイの仕組みを新しく作らないため) | 提案 |
