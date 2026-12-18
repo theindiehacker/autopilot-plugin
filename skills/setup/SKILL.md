@@ -30,6 +30,7 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then echo remote; fi
 | 7 | 既存のシークレット・脆弱性を直す | [security.md](security.md) | 毎回 |
 | 8 | autopilot を入れる | [autopilot.md](autopilot.md) | 毎回 |
 
+- autopilot が入っていて (`.github/autopilot.yml` がある)、ユーザーが確かめ方の skill を作ることだけを頼んだときは、1・2 の後、autopilot.md の「確かめ方の skill が無いとき」だけを行います。開発のルーティンが、この skill が無くて止まったときです
 - 調べて、聞いて、提案してから変えます。ユーザーが提案に同意するまで、リポジトリは変えません
 - 技術スタックの移行を先に行います。5 の確かめで動かす `docker compose up --build` が、移行した後の lock ファイルでビルドするためです
 - 検査を入れるのは、5 の後、7 の前です。7 で、入れた検査と同じコマンドを動かして、既存の指摘を直すためです

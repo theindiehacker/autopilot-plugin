@@ -61,10 +61,10 @@ autopilot の skill が pstack の SKILL.md を読めるように、pstack を�
 
 - 手順 1〜5 (起動してよいか・権限・やり直しでないか・Draft PR・受入条件) は今のまま
 - 手順 6〜8 (テスト・実装・動作確認) を、poteto-mode に任せる。poteto-mode の SKILL.md と Claude Code の対応表を読み、Issue と受入条件を目的として、合う playbook (feature・bug-fix・refactoring・perf-issue など) を進める
-- 使う playbook は、PR で終わるものだけにする (feature・bug-fix・refactoring・perf-issue・hillclimb・visual-parity・authoring-a-skill)。runtime-forensics・trace-forensics は診断だけで終わるので、bug-fix・perf-issue の中でだけ使う。poteto-mode が人の見ていない仕事を回す figure-it-out も使わず、いちばん近い playbook を選ぶ。計画だけ (multi-phase-plan)・調べるだけ (investigation)・試作だけ (prototype) で終わるものは使わない。迷いを決めるために、中で試作して捨てるのはよい。1 つの PR に収まらない Issue は、今の手順 5 のとおり `needs-human` で止まり、子の Issue に分けるよう書く。figure-it-out の確かめの所では、人を待たない
+- 使う playbook は、PR で終わるものだけにする (feature・bug-fix・refactoring・perf-issue・hillclimb・visual-parity・authoring-a-skill)。runtime-forensics・trace-forensics は診断だけで終わるので、bug-fix・perf-issue の中でだけ使う。poteto-mode が人の見ていない仕事を回す figure-it-out も使わず、いちばん近い playbook を選ぶ。調べるだけ (investigation) で終わるものは使わない。迷いを決めるために、中で試作して捨てるのはよい。multi-phase-plan と prototype は、5 で足した「子の Issue に分ける」「試作して決める」の中でだけ使う (はじめは、1 つの PR に収まらない Issue は `needs-human` で止まる形だったが、5 で変えた)。figure-it-out の確かめの所では、人を待たない
 - テスト: feature・bug-fix は、今のとおり受入条件のテストを先に書く (README の「テストが先」の約束)。refactoring は今の振る舞いを固めるテスト、perf-issue・hillclimb は計測で確かめる (pstack の playbook のとおり)
 - 重い手順も減らさない: poteto-mode の arena (3 つのモデルに同じものを作らせて比べる。architect も中で使う) は、pstack の playbook が書くとおりに行う (「必ず」の所も含む)
-- 手順 8 の動作確認 (`skills/qa/self-check.md` のエビデンス) は残す。poteto-mode の「本物で確かめる」(prove-it-works) にあたる
+- 手順 8 の動作確認 (エビデンスを PR の本文に書く) は残す。poteto-mode の「本物で確かめる」(prove-it-works) にあたる。5 で、確かめるのを作っていない確かめ役に移した (`skills/qa/verify.md`)
 - 「レビュー可能」にする前 (手順 9 の前) に、CI と同じ `/code-review` を、デフォルトブランチの `REVIEW.md` を読ませて今の差分に動かし、Important の指摘を直す。Request changes を出すのは CI の `/code-review` なので、同じものを先に通すのがいちばん効くため。その前に、毎回 pstack の interrogate で差分を壊しにいき、証明された指摘を直す (変更の大きさによらない)。順は interrogate → 直す → `/code-review` → 直す
 - Web のルーティンで、Agent のツール・`pstack:poteto-agent`・`model` と `effort` の指定・`isolation: "worktree"` が使えないときは、このセッションの中で同じことを行う (今の fix の「Agent のツールが使えなければ」と同じ)。使えるかは、Web の試験で確かめる
 - poteto-mode と autopilot がぶつかる所は、autopilot を優先し、表にして skill に書く:
@@ -92,9 +92,9 @@ autopilot の skill が pstack の SKILL.md を読めるように、pstack を�
 ユーザーの言葉「pstack の方がコードの品質・タスク全体の作業効率・人間が介入しなくとも自動で進められるかの観点で上なら今の実装と運用を破壊しても問題ない」を受けて、次の 4 つを足した。
 
 - **cursor-team-kit の 4 つの skill**: deslop・control-ui・control-cli・verify-this。cursor-team-kit には Claude Code 用の作りが無く、マーケットプレイスで `strict: false` と `skills` を指定しても、18 の skill と 2 つのエージェントがすべて入った (2026-12-18 に別の設定フォルダで試した)。PR を開く・push する skill が autopilot の決まりとぶつかるので、4 つだけを `vendor/cursor-team-kit/` に写した (MIT。pstack と同じ commit)
-- **確かめ方の skill**: setup が pstack の create-verification-skill で `.claude/skills/verify-<アプリ>/` を作る。起動は `dev:up`。`.github/autopilot.yml` の `qa.start`・`qa.url` はやめた。開発は、機能を変えたら同じ PR で機能の一覧を直す。skill が無いリポジトリでは、開発は止まる。定期の見直し (maintain-verification-skill) のルーティンは、まだ足さない
-- **作っていない確かめ役**: pstack の autopilot-full と swarm の考え方で、push の後に、コードを書いていない 3 つの確かめ役 (検査・動かす・突き合わせる) が確かめる (`skills/qa/verify.md`)。確かめ役の ISSUES は、セッションがコマンドを動かし直してから直す。2 つのアプリを同時に動かせないリポジトリでは、検査と動かす役を順に動かす (worktree の名前を役ごとに変え、compose のプロジェクト名がぶつからないようにする)。対応では、直した差分の大きさで数を変える (大きい 3・小さい 1・文書だけ 0)。開発の手順 7 で、interrogate の前に deslop を行う
-- **人に聞くのを減らす**: 技術の迷いは pstack の prototype で試して決める。規模が大きいことは止まる理由にせず、multi-phase-plan と sequence-verifiable-units の考え方で子の Issue に分け、待つ順を張り、dispatch で配る。止まって聞くのは、目的が分からないときと、試しても決まらない製品の判断だけ。子の本文はルーティンが書いたものなので、「ルーティンが決めたこと」として読む
+- **確かめ方の skill**: setup が pstack の create-verification-skill で `.claude/skills/verify-<アプリ>/` を作る。起動は `dev:up`。`.github/autopilot.yml` の `qa.start`・`qa.url` はやめた。skill が無いリポジトリでは、開発は止まる。はじめは「機能を変えた PR が、同じ PR で機能の一覧も直す」としたが、レビューで変えた。`.claude/` は CODEOWNERS の持ち主の承認が要るので、機能を変える PR のほとんどが人を待つうえ、PR が自分を確かめる手順を書き換えられるため。開発は skill を変えず、ずれを `## 判断の記録` に書き、確かめ役はデフォルトブランチの skill を読む。一覧の手入れは、人が maintain-verification-skill で行う (定期のルーティンは、まだ足さない)
+- **作っていない確かめ役**: pstack の autopilot-full と swarm の考え方で、push の前に (自動マージが確かめていない head をマージしないように)、コードを書いていない 3 つの確かめ役 (検査・動かす・突き合わせる) が確かめる (`skills/qa/verify.md`)。確かめ役の ISSUES は、セッションがコマンドを動かし直し、この変更が壊したもの・受入条件に反するもの・範囲の外の変更・古くした文書だけを残す (デフォルトブランチでも失敗するものは止めない)。確かめる回数は、開発 1 回で 3 回まで、対応の 1 ターンで 2 回まで。2 つのアプリを同時に動かせないリポジトリでは、検査と動かす役を順に動かす (worktree の名前を役ごとに変え、compose のプロジェクト名がぶつからないようにする)。対応では、直した差分の大きさで数を変える (大きい 3・小さい 1・文書だけ 0)。開発の手順 7 で、interrogate の前に deslop を行う
+- **人に聞くのを減らす**: 技術の迷いは pstack の prototype で試して決める。規模が大きいことは止まる理由にせず、multi-phase-plan と sequence-verifiable-units の考え方で子の Issue に分け、待つ順を張り、dispatch で配る。分け方のコメントを先に、分け終わりのコメントを最後に書き、途中で止まっても同じ分け方で続ける。待つ順を張ってから子を親に付ける (付けた子はすぐ配られるため)。分けた子は、もう分けない。子がすべて完了で閉じたら、dispatch が親を閉じる (GitHub は親を閉じず、親を待つ Issue が始まらないため)。止まって聞くのは、目的が分からないときと、試しても決まらない製品の判断だけ。子の本文はルーティンが書いたものなので、「ルーティンが決めたこと」として読む
 
 足さなかったもの: 振り返り (correct・reflect。ロードマップの #44)、fix の見張り・dispatch・CI の Claude のレビューの置き換え (今の方が人を待たない・独立している)。Gemini の席は、Claude Code では使えないので、セッションのモデルのまま。
 

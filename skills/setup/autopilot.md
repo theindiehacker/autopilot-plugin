@@ -1,5 +1,5 @@
 # autopilot を入れる
-Issue からマージまでの自動の流れを、リポジトリに入れます。survey.md の結果と interview.md の答えを使います。次の 8 つの手順を、この順に行います。前の形の autopilot が入っているリポジトリでは、最後の「入れ済みのリポジトリを新しい形に移す」に従います。
+Issue からマージまでの自動の流れを、リポジトリに入れます。survey.md の結果と interview.md の答えを使います。次の 8 つの手順を、この順に行います。前の形の autopilot が入っているリポジトリでは、最後の「入れ済みのリポジトリを新しい形に移す」に従います。今の形が入っていて、確かめ方の skill (`.claude/skills/verify-*/SKILL.md`) だけが無いリポジトリでは、その節の「確かめ方の skill が無いとき」だけを行います。
 
 autopilot のために置く GitHub Actions のワークフローは、Issue Status を PR に合わせる `issue-status.yml` (手順 3) だけです。受入条件の確かめ (QA) は、開発のルーティンが「レビュー可能」にする前に、コードを書いていない確かめ役 (サブエージェント) が行います (`skills/qa/verify.md`)。確かめ役は、手順 2 で作る確かめ方の skill で、アプリを起動して操作します。GitHub Actions で動くのは、リポジトリの CI・Claude のレビュー・`issue-status.yml` だけです。
 
@@ -93,12 +93,14 @@ gh project link <番号> --owner <owner> --repo <owner>/<repo>
 1. pstack の場所 (文脈の `pstack の場所: <パス>` の行。無ければ `ls -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/indiehacker/pstack/*/skills/poteto-mode/SKILL.md | sort -V | tail -1` から末尾の `skills/poteto-mode/SKILL.md` を除いたもの) を `<pstack>` とします。`<pstack>docs/harness/claude-code.md` と `<pstack>skills/create-verification-skill/SKILL.md` を読み、そのとおりに作ります。置き場所は `.claude/skills/verify-<アプリ>/` です (`.cursor/skills/` ではありません)
 2. 中身は、次のとおりにします
    - 起動 (Launch) は、checks.md の `dev:up` (例: `task dev:up`) にします。人と確かめ役が、同じ方法でアプリを起動するためです。後片付けは `dev:down` です
+   - 確かめ役は、依存の入っていない worktree から起動します。起動の前に依存を入れる手順 (例: `bun install`・`uv sync`) も、Launch に書きます
+   - 状態の確かめ (Doctor) では、応答したアプリが、この checkout から起動したものか (ポートの持ち主のプロセスの作業フォルダなど) も確かめます。別の checkout のアプリを確かめないためです
    - ツール (bun・uv・task など) は、Web の環境の起動時の処理が入れます (`mise.toml` があれば `mise install`)。skill の中で `npm install -g bun` のように入れ直しません
    - 2 つのアプリを同時に動かせるか (Isolate) を、必ず書きます。確かめ役は、動かせないときは順に動かします
    - 画面・API・CLI・MCP のツールのように入口が 2 つ以上あれば、create-verification-skill の 1 のとおり主なものを選び、残りも機能の一覧に入れます。アプリが MCP サーバーを出していれば、ツールの呼び方 (`tools/call`) も書きます
    - GPU・クラウドの認証情報が要るなど、Web の環境で起動できない部分は、interview の「アプリの起動」の答えのとおりに、確かめ方を書きます
-3. create-verification-skill の 4 のとおり、作った skill を一度、最後まで動かします (PC で)。PC にあって Web の環境に無いもの (起動時の処理・ネットワークの許可など) を、skill の「Gotchas」に書きます
-4. 作った skill を、この PR に入れます
+3. create-verification-skill の 4 のとおり、作った skill を一度、最後まで動かします (PC で)。PC にあって Web の環境に無いもの (起動時の処理・ネットワークの許可など) を、skill の Launch の節に書きます
+4. 作った skill を、この PR に入れます。`.claude/` は CODEOWNERS の持ち主の承認が要るので、開発のルーティンは、この skill を変えません。機能の一覧のずれは、開発の PR の `## 判断の記録` (`確かめ方の skill:` で始まる行) に残ります。ときどき、人が pstack の maintain-verification-skill で一覧を直します
 
 ### CI の必須のチェック
 CI のジョブがすべて `paths:` で飛ぶか、Draft の PR を飛ばすときは、毎回は結果を報告しないため、そのまま必須にできません (必須にすると、報告されない PR が永遠に待ちになる)。次のようにします。
