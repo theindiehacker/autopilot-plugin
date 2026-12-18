@@ -75,7 +75,7 @@ Claude は、自分以外が下書きに戻した PR を、ユーザーに頼ま
 
 | プラグイン | 内容 |
 |---|---|
-| superpowers | 設計・実装計画・TDD・サブエージェント開発 |
+| pstack | 開発の進め方 (poteto-mode)・原則・敵対的なレビュー (interrogate)。autopilot の開発と対応が使う |
 | frontend-design | UI の見た目とタイポグラフィの方針 |
 | playwright | ブラウザ操作と E2E テストの MCP サーバー |
 | shadcn | shadcn/ui コンポーネントの追加・検索・修正 |

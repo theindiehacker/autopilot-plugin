@@ -38,6 +38,18 @@
       "strict": false,
       "skills": ["./shadcn"],
       "homepage": "https://github.com/shadcn-ui/ui"
+    },
+    {
+      "name": "pstack",
+      "description": "深く作ってから速く進む。少なく、質の高いコードを書くための、エージェントの進め方 (poteto-mode)・原則・敵対的なレビュー",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/cursor/plugins.git",
+        "path": "harness/pstack/claude-code",
+        "ref": "main",
+        "sha": "21fd23b108e61ccfbc99f48a07a3168dbec8e052"
+      },
+      "homepage": "https://github.com/cursor/plugins/tree/main/pstack"
     }
   ]
 }
