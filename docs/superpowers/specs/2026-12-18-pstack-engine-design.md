@@ -61,7 +61,7 @@ autopilot の skill が pstack の SKILL.md を読めるように、pstack を�
 
 - 手順 1〜5 (起動してよいか・権限・やり直しでないか・Draft PR・受入条件) は今のまま
 - 手順 6〜8 (テスト・実装・動作確認) を、poteto-mode に任せる。poteto-mode の SKILL.md と Claude Code の対応表を読み、Issue と受入条件を目的として、合う playbook (feature・bug-fix・refactoring・perf-issue など) を進める
-- 使う playbook は、PR で終わるものだけにする (feature・bug-fix・refactoring・perf-issue・hillclimb・visual-parity・runtime-forensics・trace-forensics・authoring-a-skill)。計画だけ (multi-phase-plan)・調べるだけ (investigation)・試作だけ (prototype) で終わるものは使わない。迷いを決めるために、中で試作して捨てるのはよい。1 つの PR に収まらない Issue は、今の手順 5 のとおり `needs-human` で止まり、子の Issue に分けるよう書く。figure-it-out の確かめの所では、人を待たない
+- 使う playbook は、PR で終わるものだけにする (feature・bug-fix・refactoring・perf-issue・hillclimb・visual-parity・authoring-a-skill)。runtime-forensics・trace-forensics は診断だけで終わるので、bug-fix・perf-issue の中でだけ使う。poteto-mode が人の見ていない仕事を回す figure-it-out も使わず、いちばん近い playbook を選ぶ。計画だけ (multi-phase-plan)・調べるだけ (investigation)・試作だけ (prototype) で終わるものは使わない。迷いを決めるために、中で試作して捨てるのはよい。1 つの PR に収まらない Issue は、今の手順 5 のとおり `needs-human` で止まり、子の Issue に分けるよう書く。figure-it-out の確かめの所では、人を待たない
 - テスト: feature・bug-fix は、今のとおり受入条件のテストを先に書く (README の「テストが先」の約束)。refactoring は今の振る舞いを固めるテスト、perf-issue・hillclimb は計測で確かめる (pstack の playbook のとおり)
 - 重い手順も減らさない: poteto-mode の arena (3 つのモデルに同じものを作らせて比べる。architect も中で使う) は、pstack の playbook が書くとおりに行う (「必ず」の所も含む)
 - 手順 8 の動作確認 (`skills/qa/self-check.md` のエビデンス) は残す。poteto-mode の「本物で確かめる」(prove-it-works) にあたる
@@ -72,8 +72,10 @@ autopilot の skill が pstack の SKILL.md を読めるように、pstack を�
 | poteto-mode | autopilot での扱い |
 |---|---|
 | 人に聞く (AskQuestion・確かめ) | 聞かない。自分で決め、手順 5 の決まりのときだけ `needs-human` で止まる |
+| 取り消せない操作の前に止まる。MCP で外に書く | 取り消せない操作と、GitHub の外 (Slack などの MCP) への書き込みはしない。要るときは `needs-human` で止まる |
+| worktree (`isolation: "worktree"` など) | Agent のツールの worktree はデフォルトブランチから作られ、リポジトリの中に置かれるので使わない。このセッションが今の head からリポジトリの外に作る |
 | Opening a PR (worktree・rebase・`gh pr create`・本文の見出し) | 手順 4 の Draft PR を使い続け、手順 9 の本文の形で書く。push した後の履歴は書き換えない |
-| `/deslop`・`control-ui`・`control-cli` (cursor-team-kit) | 入っていない。`/deslop` は飛ばす。画面の確かめは `skills/qa/self-check.md` (Playwright) |
+| `/deslop`・`control-ui`・`control-cli` (cursor-team-kit) | 入っていない。`/deslop` は飛ばす。control skill で確かめる所 (変更の前の再現・計測を含む) は、Playwright かアプリ・CLI を直接動かす |
 | Bugbot・Cursor Automations・Cursor のクラウドのエージェント・`/loop` | 飛ばす |
 | show-me-your-work (決めたことを TSV に書いて commit する) | PR の本文の `## 判断の記録` に書く。リポジトリにファイルを足さない |
 | 返事の書き方 (Writing the reply) | ルーティンのチャットはだれも読まない。PR の本文とコメントに書く |
