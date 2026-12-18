@@ -1,7 +1,7 @@
 # autopilot を入れる
 Issue からマージまでの自動の流れを、リポジトリに入れます。survey.md の結果と interview.md の答えを使います。次の 8 つの手順を、この順に行います。前の形の autopilot が入っているリポジトリでは、最後の「入れ済みのリポジトリを新しい形に移す」に従います。
 
-autopilot のために置く GitHub Actions のワークフローは、Issue Status を PR に合わせる `issue-status.yml` (手順 3) だけです。受入条件の確かめ (QA) は、開発のルーティンが「レビュー可能」にする前に行う動作確認 (`skills/qa/self-check.md`) だけです。別の Claude が確かめ直すことはありません。GitHub Actions で動くのは、リポジトリの CI・Claude のレビュー・`issue-status.yml` だけです。
+autopilot のために置く GitHub Actions のワークフローは、Issue Status を PR に合わせる `issue-status.yml` (手順 3) だけです。受入条件の確かめ (QA) は、開発のルーティンが「レビュー可能」にする前に、コードを書いていない確かめ役 (サブエージェント) が行います (`skills/qa/verify.md`)。確かめ役は、手順 2 で作る確かめ方の skill で、アプリを起動して操作します。GitHub Actions で動くのは、リポジトリの CI・Claude のレビュー・`issue-status.yml` だけです。
 
 ## 1. ラベルと Project を作る
 手順 1 は、PR を作る前に、リモートのリポジトリを変えます (ラベルと Project は、PR をマージしなくても残ります)。SKILL.md の「同意するまでリポジトリは変えない」の例外なので、提案 (interview.md) の一覧に入れ、同意の後に行います。
@@ -68,12 +68,11 @@ gh project link <番号> --owner <owner> --repo <owner>/<repo>
 - Project の URL は、org なら `https://github.com/orgs/<owner>/projects/<番号>`、個人なら `https://github.com/users/<owner>/projects/<番号>` です。5-C と PR の本文で使います
 - コピーやリンクが断られたら (org で Project を作る権限が無いなど)、org の owner に頼むよう、ユーザーに伝えます。Project が無くても、autopilot は動きます
 
-## 2. `.github/autopilot.yml` と `REVIEW.md` を書く
-[templates/autopilot.yml](templates/autopilot.yml) から、聞いた答えで書きます。`qa.start`・`qa.url` を必ず入れます。置き換える文字列は、次の答えから取ります。
+## 2. `.github/autopilot.yml`・`REVIEW.md`・確かめ方の skill を書く
+[templates/autopilot.yml](templates/autopilot.yml) から、聞いた答えで書きます。置き換える文字列は、次の答えから取ります。
 
 | 文字列 | 取る先 |
 |---|---|
-| `{{QA_START}}`・`{{QA_URL}}` | interview の「アプリの起動」 |
 | `{{REVIEWER}}` | interview の「Claude のレビュー」の bot。Claude なら `claude[bot]` |
 | `{{CI_CHECK}}` | interview の「必須にするチェック」(survey の CI のジョブ名)。1 つずつ行を足す。0 件なら、`required_checks` ごと消す (下の「CI の必須のチェック」) |
 
@@ -88,10 +87,18 @@ gh project link <番号> --owner <owner> --repo <owner>/<repo>
 - もう `REVIEW.md` があれば、書き換えません。5 つの見出し (信頼する人・信頼しない入力・受け入れる危険・必ず直す害・重大度) のうち、無いものだけを末尾に足す案にします。重大度の節が無いと、レビューの重大度が変わりません
 - `/code-review` は、デフォルトブランチの `REVIEW.md` を読みます (Claude Code v2.1.333 以降)。そのため、この PR をマージするまでは効きません
 
-### `qa.start`
-`qa.start` は、`dev:up` のコマンド (checks.md で作る。例: `task dev:up`) にします。人と、開発のルーティンの動作確認が、同じ方法でアプリを起動するためです。`dev:up` の中身 (後ろで起動して、準備ができるまで待つ・MCP サーバーの応答を確かめる) は、checks.md の「`dev:up`」にあります。
+### 確かめ方の skill
+開発のルーティンの確かめ役は、リポジトリの確かめ方の skill (`.claude/skills/verify-<アプリ>/`) で、アプリを起動して操作します。無いと、開発のルーティンは止まります。pstack の create-verification-skill で作ります。
 
-- ツール (bun・uv・task など) は、Web の環境の起動時の処理が入れます (`mise.toml` があれば `mise install`)。`qa.start` で `npm install -g bun` のように入れ直さない
+1. pstack の場所 (文脈の `pstack の場所: <パス>` の行。無ければ `ls -d "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/plugins/cache/indiehacker/pstack/*/skills/poteto-mode/SKILL.md | sort -V | tail -1` から末尾の `skills/poteto-mode/SKILL.md` を除いたもの) を `<pstack>` とします。`<pstack>docs/harness/claude-code.md` と `<pstack>skills/create-verification-skill/SKILL.md` を読み、そのとおりに作ります。置き場所は `.claude/skills/verify-<アプリ>/` です (`.cursor/skills/` ではありません)
+2. 中身は、次のとおりにします
+   - 起動 (Launch) は、checks.md の `dev:up` (例: `task dev:up`) にします。人と確かめ役が、同じ方法でアプリを起動するためです。後片付けは `dev:down` です
+   - ツール (bun・uv・task など) は、Web の環境の起動時の処理が入れます (`mise.toml` があれば `mise install`)。skill の中で `npm install -g bun` のように入れ直しません
+   - 2 つのアプリを同時に動かせるか (Isolate) を、必ず書きます。確かめ役は、動かせないときは順に動かします
+   - 画面・API・CLI・MCP のツールのように入口が 2 つ以上あれば、create-verification-skill の 1 のとおり主なものを選び、残りも機能の一覧に入れます。アプリが MCP サーバーを出していれば、ツールの呼び方 (`tools/call`) も書きます
+   - GPU・クラウドの認証情報が要るなど、Web の環境で起動できない部分は、interview の「アプリの起動」の答えのとおりに、確かめ方を書きます
+3. create-verification-skill の 4 のとおり、作った skill を一度、最後まで動かします (PC で)。PC にあって Web の環境に無いもの (起動時の処理・ネットワークの許可など) を、skill の「Gotchas」に書きます
+4. 作った skill を、この PR に入れます
 
 ### CI の必須のチェック
 CI のジョブがすべて `paths:` で飛ぶか、Draft の PR を飛ばすときは、毎回は結果を報告しないため、そのまま必須にできません (必須にすると、報告されない PR が永遠に待ちになる)。次のようにします。
@@ -308,13 +315,13 @@ Issue の自動の追加 (Auto-add to project) は、画面でしか設定でき
 ## 6. PR にまとめて、マージしてもらう
 SKILL.md の「PR を作る」の節のとおりに、ここまでの変更を 1 つの PR にまとめます。本文には、次も書きます。
 
-- 入れたもの (`.github/autopilot.yml` の内容・`REVIEW.md` の前提・CODEOWNERS・手順 2 と 3 で置いたワークフロー・手順 1 でつないだ Project の URL)
+- 入れたもの (`.github/autopilot.yml` の内容・`REVIEW.md` の前提・確かめ方の skill と、一度動かした結果・CODEOWNERS・手順 2 と 3 で置いたワークフロー・手順 1 でつないだ Project の URL)
 - 必須のチェックが無いときは、そのこと (CI の結果では自動マージが止まらず、レビューの承認だけでマージされる。手順 2 の「CI の必須のチェック」)
 - ユーザーがすること (手順 5 の一覧のうち、まだ終えていないもの)
 - マージした後に、setup がルールセット・ワークフローの既定の権限・ルーティンを作ること
 
 PR を作ったら、手順 5 の一覧をユーザーに出し、マージを頼みます。そして、マージされるのを待ちます。
-ルールセット・ワークフローの既定の権限・ルーティンは、**マージの後**に、setup が行います。ルールセットを先に作ると、この PR も必須のレビューを待つことになります。ルーティンは、デフォルトブランチの `.github/autopilot.yml` (`qa.start` など) を読みます。
+ルールセット・ワークフローの既定の権限・ルーティンは、**マージの後**に、setup が行います。ルールセットを先に作ると、この PR も必須のレビューを待つことになります。ルーティンは、デフォルトブランチの `.github/autopilot.yml` と確かめ方の skill を読みます。
 
 マージされたことは、次のどちらかで確かめます。
 - ユーザーが「マージした」と答える
@@ -418,7 +425,7 @@ org のルールセットは変えません。変える必要があれば、ユ�
 
 1. 開いている autopilot の PR (ブランチが `autopilot/` で始まる) が無いときに行います。あれば、マージか close されるのを待つか、その Issue と PR に `needs-human` を付けて止めます。止めた PR は、移した後に、Issue の `needs-human` を外し、`autopilot:ready` を一度外してから付け直すと、同じ PR で続きから進みます
 2. ルールセットの必須のチェックに `autopilot QA` があれば、先に外します。今の形には、このチェックを報告するワークフローが無いので、残すと、3 の PR も、この後の autopilot の PR も、待ちのままになります。`gh api repos/{o}/{r}/rulesets` で ID を探し、`gh api repos/{o}/{r}/rulesets/<id>` で読みます。`rules` の `required_status_checks` から `autopilot QA` を除き、`name`・`target`・`enforcement`・`conditions`・`rules`・`bypass_actors` を `gh api -X PUT repos/{o}/{r}/rulesets/<id> --input -` で書き戻します。ほかに必須のチェックが無くなれば、`required_status_checks` のルールごと消します。組織のルールセットにあれば、変えずに、ユーザーに伝えます
-3. 新しい設定を入れる PR を作り、マージしてもらいます。手順 2 (`.github/autopilot.yml`) のひな形から書き直し、手順 6 のとおり PR にします。マージの後に行うのは、手順 7 (ルールセットの足りない分と、ワークフローの既定の権限) と、手順 8 の「既存のルーティン」(今あるルーティンを残し、足りないトリガーと見回りのルーティンだけを足す) です。下の「消すもの」のうち、リポジトリのファイルも、同じ PR で消します。CODEOWNERS に、セキュリティの設定・除外のファイル (`/.gitleaks.toml`・`/.gitleaksignore`・`/.semgrepignore`・`/trivy.yaml`・`/.trivyignore`・`/.trivyignore.yaml`) と `REVIEW.md` の行が無ければ、手順 4 のひな形のとおりに足します (リポジトリに無いファイルの行も入れます)。`REVIEW.md` が無ければ、手順 2 の「`REVIEW.md`」のとおりに書きます (survey の「レビューの前提」を先に調べます)
+3. 新しい設定を入れる PR を作り、マージしてもらいます。手順 2 (`.github/autopilot.yml`) のひな形から書き直し、手順 2 の「確かめ方の skill」も作って、手順 6 のとおり PR にします。マージの後に行うのは、手順 7 (ルールセットの足りない分と、ワークフローの既定の権限) と、手順 8 の「既存のルーティン」(今あるルーティンを残し、足りないトリガーと見回りのルーティンだけを足す) です。下の「消すもの」のうち、リポジトリのファイルも、同じ PR で消します。CODEOWNERS に、セキュリティの設定・除外のファイル (`/.gitleaks.toml`・`/.gitleaksignore`・`/.semgrepignore`・`/trivy.yaml`・`/.trivyignore`・`/.trivyignore.yaml`) と `REVIEW.md` の行が無ければ、手順 4 のひな形のとおりに足します (リポジトリに無いファイルの行も入れます)。`REVIEW.md` が無ければ、手順 2 の「`REVIEW.md`」のとおりに書きます (survey の「レビューの前提」を先に調べます)
 4. ルーティンの Web の環境の写しを、作り直してもらいます (環境の設定のスクリプトのコメントを 1 行変えると、作り直されます)。ルーティンが、新しいプラグインの開発と対応の手順を読むためです。ルーティンは作り直しません
 
 | 消すもの | 消し方 |
@@ -438,3 +445,11 @@ org のルールセットは変えません。変える必要があれば、ユ�
 
 - org で共有しているもの (シークレット・Slack の App・GitHub App) は、その org の前の形のリポジトリを、すべて移し終えてから消します。前の形のワークフローが、まだ使っているためです
 - Renovate (survey.md で確認) は、前の形のリポジトリで、`autopilot-plugin` の SHA だけを新しい版に上げる PR を作ることがあります。新しい版には、前の形のワークフローが呼ぶ composite action がありません。そのままマージすると、job が落ちます。その PR はマージせず、この節の順に入れ直します
+
+### 確かめ方の skill が無いとき
+今の形 (`issue-status.yml` だけを置く形) で、`.claude/skills/verify-*/SKILL.md` が無いリポジトリは、開発のルーティンが止まります。次の順に移します。
+
+1. 手順 2 の「確かめ方の skill」のとおりに作ります
+2. `.github/autopilot.yml` に `qa:` (`qa.start`・`qa.url`) があれば、消します。確かめ役は読みません
+3. 1・2 を 1 つの PR にして、マージしてもらいます (手順 6 のとおり)
+4. ルーティンの Web の環境の写しを、作り直してもらいます (上の 4 と同じ)

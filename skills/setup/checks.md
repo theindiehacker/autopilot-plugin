@@ -15,7 +15,7 @@
 | commit 前 | `style:check` と、Gitleaks の `--staged` (commit に入る差分だけ) | lefthook の `pre-commit` |
 | push 前 | `security:check` | lefthook の `pre-push` |
 | CI | `style:check`・`security:check` | CI のワークフロー |
-| 動作確認 | `dev:up` | `.github/autopilot.yml` の `qa.start` (autopilot.md の手順 2) |
+| 動作確認 | `dev:up` | 確かめ方の skill (`.claude/skills/verify-<アプリ>/`) の起動 (autopilot.md の手順 2) |
 
 lefthook は git の hook なので、Claude だけでなく、人がターミナルで commit・push したときにも動きます。
 
@@ -31,11 +31,11 @@ lefthook は git の hook なので、Claude だけでなく、人がターミ�
 | 何も無い | `Taskfile.yml` を足す | `style:check` など | `task style:check` |
 
 - 名前は、そのランナーで書ける形にします。Make のターゲットには `:` をそのまま書けないため、`-` にします (`style-check`・`style-fix`・`security-check`・`dev-up`・`dev-logs`・`dev-down`)。Taskfile と `package.json` の `scripts` は `:` を書けるので、そのままにします
-- hook・lefthook・CI・`qa.start` には、表の「呼ぶコマンド」を書きます
+- hook・lefthook・CI・確かめ方の skill には、表の「呼ぶコマンド」を書きます
 - `package.json` の `scripts` は、Taskfile・Makefile が無いときだけ使います。Taskfile と Makefile の両方があれば、どちらに書くかをユーザーに聞きます
 - 名前が違っても同じ中身のタスク (`lint`・`format` など) があれば、検査を書き直さず、新しいタスクからそれを呼びます。リポジトリで決めた検査の条件を、二重に書かないためです
 - あるタスクは消さず、足りない検査だけを足します
-- Taskfile を足したときは、`task` を `mise.toml` に足すか (`mise use task`) をユーザーに聞きます。Web の起動時の処理は、`mise.toml` のツールを入れるためです。`task` が無い環境では、hook と lefthook は検査を飛ばし、動作確認の `qa.start` は失敗します
+- Taskfile を足したときは、`task` を `mise.toml` に足すか (`mise use task`) をユーザーに聞きます。Web の起動時の処理は、`mise.toml` のツールを入れるためです。`task` が無い環境では、hook と lefthook は検査を飛ばし、確かめ方の skill の起動は失敗します
 
 ### git hook
 すでにある git hook の仕組みを調べてください。
@@ -74,7 +74,7 @@ ls lefthook.yml lefthook.yaml .lefthook.yml .pre-commit-config.yaml .husky 2>/de
 - Trivy は、git に入らないファイル (`node_modules` など) も見ます。時間がかかるときは、`trivy.yaml` の `scan.skip-dirs` で絞ります
 
 ### `dev:up`
-`dev:up` は、アプリの全部を後ろで起動し、準備ができるまで待って**終わる**タスクにします。人と Claude の動作確認が、同じ方法で起動します (`.github/autopilot.yml` の `qa.start` は、このタスクのコマンドです)。起動したまま終わらないコマンド (`bun run dev` だけなど) だと、`dev:up` が終わらず、動作確認が進みません。
+`dev:up` は、アプリの全部を後ろで起動し、準備ができるまで待って**終わる**タスクにします。人と Claude の動作確認が、同じ方法で起動します (確かめ方の skill の起動は、このタスクのコマンドです)。起動したまま終わらないコマンド (`bun run dev` だけなど) だと、`dev:up` が終わらず、動作確認が進みません。
 
 - compose で起動できるなら、`docker compose up --build -d --wait <サービス>` (サービスが healthy になるまで待って戻る)
 - dev サーバーなら、`nohup <コマンド> > /tmp/<名前>.log 2>&1 &` で後ろにし、応答するまで待つ (例: `npx wait-on http://localhost:3000`、または `curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:3000 >/dev/null`)

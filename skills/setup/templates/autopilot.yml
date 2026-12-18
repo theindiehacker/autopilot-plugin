@@ -1,9 +1,5 @@
 # .github/autopilot.yml (setup が、聞き取った答えで書く)
 # {{...}} は setup が置き換える。当てはまらない項目は、行ごと消す
-qa:
-  start: "{{QA_START}}"   # 例: docker compose up --build -d --wait
-  url: "{{QA_URL}}"       # 例: http://localhost:3000
-
 review:
   reviewer: "{{REVIEWER}}"   # 判定を出すアカウント。例: claude[bot]
   trigger: ready_for_review  # ready_for_review / comment / none
