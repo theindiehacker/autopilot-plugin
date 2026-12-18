@@ -77,7 +77,7 @@ Claude は、自分以外が下書きに戻した PR を、ユーザーに頼ま
 
 | プラグイン | 内容 |
 |---|---|
-| pstack | 開発の進め方 (poteto-mode)・原則・敵対的なレビュー (interrogate)。autopilot の開発と対応が使う |
+| pstack | 開発の進め方 (poteto-mode)・原則・敵対的なレビュー (interrogate)・確かめ方の skill の作り方 (create-verification-skill)。autopilot の開発と対応と setup が使う。pstack が前提とする cursor-team-kit の 4 つの skill (deslop・control-ui・control-cli・verify-this) は、autopilot の `vendor/cursor-team-kit/` に写してある |
 | frontend-design | UI の見た目とタイポグラフィの方針 |
 | playwright | ブラウザ操作と E2E テストの MCP サーバー |
 | shadcn | shadcn/ui コンポーネントの追加・検索・修正 |
