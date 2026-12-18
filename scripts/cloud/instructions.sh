@@ -1,5 +1,17 @@
 #!/usr/bin/env bash
-# セッションの開始・再開・要約の後に、ユーザーからの指示を Claude に渡す (stdout が文脈に入る)
+# セッションの開始・再開・要約の後に、pstack の場所とユーザーからの指示を Claude に渡す (stdout が文脈に入る)
+
+# pstack の場所 (develop・fix が読む)。autopilot と同じマーケットプレイスのものを先に探す
+pstack=""
+for g in "$(dirname "$(dirname "${CLAUDE_PLUGIN_ROOT:-/nonexistent/x}")")/pstack" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/cache/"*/pstack; do
+  pstack=$(ls -d "$g"/*/skills/poteto-mode/SKILL.md 2>/dev/null | sort -V | tail -1)
+  [ -n "$pstack" ] && break
+done
+if [ -n "$pstack" ]; then
+  root="${pstack%skills/poteto-mode/SKILL.md}"
+  echo "pstack の場所: $root"
+  echo "(autopilot の develop・fix が読む。pstack の skill は Skill のツールで呼べないので、${root}skills/<名前>/SKILL.md を Read で読む)"
+fi
 
 # ローカルでもクラウドでも出す (autopilot を入れたすべてのセッションに効かせるため)
 cat << 'MSG'
