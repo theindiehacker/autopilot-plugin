@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/2838eb14-b70d-4379-8531-86a3627ae8ae
 
 どれも、スマホの GitHub でできます。
 
-1. Issue を書いて、ラベル `autopilot:ready` を付ける
+1. Issue を書いて、ラベル `autopilot:ready` を付ける (大きな Issue は、PC の Claude Code で `/autopilot:plan` に相談して、先に分けられます)
 2. 大事なファイルを変える PR だけ、Approve する
 3. 止まったら、Issue で答える (止まったことは、Slack に届けられます)
 
