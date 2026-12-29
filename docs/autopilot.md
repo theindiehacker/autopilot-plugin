@@ -8,7 +8,7 @@
 
 | 順 | だれが | すること |
 |---|---|---|
-| 1 | 人 | Issue を書く。大きければ、子の Issue に分けてもよい (順番があれば、子の間に blocked by を張る)。分けなくても、ルーティンが 1 つの PR に収まらないと見たら、自分で子に分ける (3)。Sprint の初めに、子の Issue を Sprint に入れて Todo にし、権限のある人 (triage 以上) が `autopilot:ready` を付ける。子に分けた Issue は親に付ければよく、子に 1 件ずつ付けなくてよい |
+| 1 | 人 | Issue を書く。大きければ、子の Issue に分けてもよい (順番があれば、子の間に blocked by を張る)。設計から相談して分けるときは、PC の Claude Code で `/autopilot:plan` を使う (Issue がまだ無ければ、聞き取りから始めて Issue を作る)。分けなくても、ルーティンが 1 つの PR に収まらないと見たら、自分で子に分ける (3)。Sprint の初めに、子の Issue を Sprint に入れて Todo にし、権限のある人 (triage 以上) が `autopilot:ready` を付ける。子に分けた Issue は親に付ければよく、子に 1 件ずつ付けなくてよい |
 | 1' | ルーティン | 親に付いたときは、開発はせず、待つ Issue の無い子に `autopilot:ready` を配る (下の「親の Issue から子に配る」) |
 | 2 | ルーティン | 起動して、Issue のラベルを確かめる (`autopilot:ready` が無いか `needs-human` があれば、何もしない)。ブランチ `autopilot/<番号>-dev` と、`Closes #<番号>` を入れた Draft PR を作る |
 | 3 | ルーティン | 受入条件を Issue にコメントする。技術の迷いは試作して決め、人には聞かない (聞くのは、目的が分からないときと、製品の判断だけ)。1 つの PR に収まらなければ、子の Issue に分けて待つ順を張り、Draft PR を閉じて子に配る (ルーティンが分けた子は、もう分けない。子がすべて完了で閉じると、親も閉じる)。[pstack](https://github.com/cursor/plugins/tree/main/pstack) の poteto-mode が Issue に合う進め方を選び、条件を確かめるテストを書いて失敗するのを確かめてから実装する。レビューに出す前に、差分を片付け (deslop)、pstack の interrogate (複数のモデルで差分を壊しにいく) と `/code-review` で見つけたものを直す |
